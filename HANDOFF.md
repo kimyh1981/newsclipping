@@ -43,7 +43,7 @@ GitHub Actions (새벽·오후)                     폰/웹
 - **서버는 기사 본문을 받거나 저장·녹음·공개하지 않습니다**(저작권, 2026-10-18). 기사마다 제목·언론사·원래 기사 주소(`link`)·시각만 두고, 본문은 앱이 들을 때 원래 기사에서 직접 받습니다. 지난 원고(`archive/`)도 다시 올릴 때 summary·body·say를 지웁니다.
 - 앱은 서버가 만든 `briefing.json`을 받아 사용자가 고른 언론사로 원고를 만들고, 녹음된 줄은 `audio/` 파일로, 나머지는 폰 TTS로 읽습니다.
 - 해외 키워드 뉴스(`Abroad.java`, `Countries.java`)는 앱에서 직접 구글 뉴스 검색 + 무료 구글 번역(gtx)으로 만듭니다.
-- 제품 공부·농업영어: **잠겨 있습니다**(퇴사자가 못 보게, 2026-10-17 A안). 저장소에는 `lessons/lessons.enc.json`만 있고, 원문(`product.json`, `english.json`, `make_english.py`, 음성 en-US-AndrewNeural -10%)은 주인 PC `H:\Newscliping\_lessons\`(git 제외)에 있습니다. 고치는 법: `_lessons`의 원문을 고침 → `node tools/lessons-crypt.js seal --code-file _keys/lesson-code.txt` → `lessons.enc.json` 커밋. 서버는 비밀값 `LESSON_CODE`로 풀어 녹음만 하고, 공개 원고에는 `lessonsEnc`(잠긴 채)로 넣습니다. 앱(정식판)은 제품공부를 처음 열 때 사내 코드를 물어 `LessonLock`으로 풉니다. **퇴사자가 나오면** 새 코드로 seal → `LESSON_CODE` 교체 → 직원들에게 새 코드 공지. 진행도는 폰에 저장(`Lessons.java`, `Prefs`). 평일 오전에만 붙습니다.
+- 제품 공부·농업영어: **잠겨 있습니다**(퇴사자가 못 보게, 2026-10-17 A안). 저장소에는 `lessons/lessons.enc.json`만 있고, 원문(`product.json`, `english.json`, `make_english.py`, 음성 en-US-AndrewNeural -10%)은 주인 PC `H:\Newscliping\_lessons\`(git 제외)에 있습니다. 고치는 법: `_lessons`의 원문을 고침 → `node tools/lessons-crypt.js seal --code-file _keys/lesson-code.txt` → `lessons.enc.json` 커밋. 서버는 비밀값 `LESSON_CODE`로 풀어 녹음만 하고, 공개 원고에는 `lessonsEnc`(잠긴 채)로 넣습니다. 앱(정식판)은 제품공부를 처음 열 때 사내 코드를 물어 `LessonLock`으로 풉니다. **퇴사자가 나오면** 새 코드로 seal → `LESSON_CODE` 교체 → 직원들에게 새 코드 공지. 진행도는 폰에 저장(`Lessons.java`, `Prefs`). 평일 오전에만 붙습니다. 영어 줄은 F1을 켜도 서버의 원어민 녹음으로 틉니다(F1은 우리말 목소리라 영어 발음이 어색함, v1.100 `NewsService.fetchEnglish`, 크기는 `EN_CLIP_VOLUME`로 F1에 맞춤).
 
 ## 3. 워크플로·배포
 

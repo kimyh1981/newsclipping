@@ -518,7 +518,7 @@ public class NewsService extends Service {
         // F1을 켰으면 서버 녹음은 받지 않고 폰에서 만든다. 엔진은 여기서(화면 밖 스레드) 미리 띄운다. 못 띄우면 예전처럼
         Crash.f1Crashed(this, new Prefs(this)); // 지난번 F1을 쓰다 앱이 꺼졌으면 F1을 끈다 (차에서 매번 꺼지지 않게)
         useF1 = new Prefs(this).f1On() && F1Voice.ready(this) && F1Voice.engine(this) != null;
-        if (useF1) startF1();
+        if (useF1) { startF1(); if (brief != null) fetchEnglish(brief, ready); }
         else if (brief != null) fetchClips(brief, ready);
         chapters = Chapters.of(ready, siteOf(brief));
         progressLine = -1;
@@ -579,6 +579,40 @@ public class NewsService extends Service {
         File[] old = dir.listFiles(); // 어제 받은 파일은 지운다
         if (old != null) for (File f : old) if (!keep.contains(f.getName()) && !f.getName().endsWith(".part")) f.delete();
         Log.i(TAG, "녹음 " + keep.size() + "줄 중 " + clips.size() + "줄 받고 시작");
+    }
+
+    /**
+     * F1로 읽을 때도 농업영어의 영어 줄만은 서버의 원어민 녹음으로 튼다: F1은 우리말 목소리라 영어가 원어민 발음이 아니었다
+     * (주인 2026-11-30. 받아쓰기로 재니 F1은 Soluble을 'Solable', Alkaline을 'Go line'으로 읽었다).
+     * 내용이 그대로라 한 번 받은 파일은 폰에 남겨 둔다(서버 음성을 바꾸면 폴더 이름을 바꿔 다시 받게 한다). 아직 못 받은 줄은 F1이 읽는다
+     */
+    private void fetchEnglish(Brief brief, List<Brief.Line> script) {
+        if (brief.audioIds.isEmpty()) return;
+        File dir = new File(getFilesDir(), "enclips1");
+        dir.mkdirs();
+        String base = BuildConfig.NEWS_URL.substring(0, BuildConfig.NEWS_URL.lastIndexOf('/') + 1) + brief.audioBase;
+        Set<String> seen = new HashSet<>(); // 같은 영어 줄이 여러 번 나온다(듣고 따라 하기): 한 번만 받는다
+        int had = 0;
+        ExecutorService p = null;
+        for (Brief.Line l : script) {
+            if (!l.en || l.text.isEmpty() || !seen.add(l.text)) continue;
+            String t = l.text, id = Brief.audioId(t);
+            if (!brief.audioIds.contains(id)) continue;
+            File f = new File(dir, id + ".mp3");
+            if (f.length() > 0) { clips.put(t, f); had++; continue; }
+            if (p == null) p = pool = Executors.newFixedThreadPool(4);
+            p.submit(() -> {
+                if (stopped) return;
+                try {
+                    download(base + id + ".mp3", f);
+                    clips.put(t, f);
+                } catch (Exception e) {
+                    Log.w(TAG, "영어 녹음 받기 실패 " + id + ": " + e);
+                }
+            });
+        }
+        if (p != null) p.shutdown();
+        if (!seen.isEmpty()) new Prefs(this).noteAudio("영어 줄 " + seen.size() + "개: 원어민 녹음 (폰에 있던 것 " + had + "개)");
     }
 
     private static void deleteTree(File dir) {
@@ -710,7 +744,14 @@ public class NewsService extends Service {
         if (s.silence > 0) { main.postDelayed(afterSilence, s.silence); return; }
         showCaption(s);
         if (useF1) {
-            for (int k = pos - 1; k < Math.min(queue.size(), pos - 1 + F1_AHEAD); k++) f1Job(queue.get(k));
+            // 농업영어의 영어 줄은 원어민 녹음이 먼저다. F1 소리(0.1)보다 크게 녹음돼 있어 크기를 맞춰 튼다
+            File en = isEnglish(s) ? clips.get(s.text) : null;
+            if (en != null && playClip(en, playSpeed(s), EN_CLIP_VOLUME)) return;
+            if (isEnglish(s) && !enByF1Noted) { enByF1Noted = true; new Prefs(this).noteAudio("영어 녹음을 못 받아 F1이 읽음 " + s.id); }
+            for (int k = pos - 1; k < Math.min(queue.size(), pos - 1 + F1_AHEAD); k++) {
+                Step q = queue.get(k);
+                if (!(isEnglish(q) && clips.containsKey(q.text))) f1Job(q); // 녹음으로 틀 줄은 만들지 않는다
+            }
             if (playF1(s, gen, System.currentTimeMillis())) return;
         }
         File f = clips.get(s.text);
@@ -934,6 +975,18 @@ public class NewsService extends Service {
 
     /** 녹음 파일을 앱에서 직접 튼다 (치찰음 줄이기와 스테레오는 서버가 녹음할 때 해 둔다). speed: 높낮이는 그대로 두고 빠르기만 */
     private boolean playClip(File f, float speed) {
+        return playClip(f, speed, 1f);
+    }
+
+    /**
+     * F1 소리 사이에 끼워 트는 원어민 영어 녹음의 크기. 농업영어 녹음 23개를 F1Text.tidyAudio와 같은 방식으로 재니
+     * 말소리 크기가 평균 0.154(0.126~0.174)였고 F1은 0.1에 맞춘다 → 0.65배 (갑자기 커지면 거슬린다, 주인 2026-11-20)
+     */
+    static final float EN_CLIP_VOLUME = 0.65f;
+    /** 영어 줄을 F1이 읽었다고 한 번만 적는다 */
+    private boolean enByF1Noted;
+
+    private boolean playClip(File f, float speed, float volume) {
         int g = gen;
         MediaPlayer mp = new MediaPlayer();
         try {
@@ -943,6 +996,7 @@ public class NewsService extends Service {
             mp.setOnErrorListener((p, what, extra) -> { new Prefs(this).noteAudio("재생 오류 " + what + "/" + extra); done(g + ":"); return true; });
             mp.prepare();
             clipSpeed = speed;
+            if (volume != 1f) mp.setVolume(volume, volume);
             if (speed * boost != 1f) mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(speed * boost));
             mp.start();
             player = mp;
