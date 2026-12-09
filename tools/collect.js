@@ -322,7 +322,7 @@ function earlierKeys(live, now, days = 2) {
 
 // 지난 원고 보관: archive/<서울 날짜>.json을 최근 ARCHIVE_DAYS일치 남기고 archive/index.json에 날짜 목록을 둔다.
 // 사이트는 배포마다 통째로 바뀌므로, 지금 사이트에 있는 지난 날짜 파일을 받아 다시 올린다 (웹 화면에서 날짜를 골라 본다)
-const ARCHIVE_DAYS = 7; // 아침·오후 원고를 따로 남긴다 (오후 원고는 archive/<날짜>pm.json)
+const ARCHIVE_DAYS = 14; // 아침·오후 원고를 따로 남긴다 (오후 원고는 archive/<날짜>pm.json)
 // 기사 본문(예전 원고의 summary·body·say)은 지난 원고에서도 지운다: 사이트 어디에도 본문을 남기지 않는다 (저작권, 2026-10-18)
 const BODY_FIELDS = ['summary', 'body', 'say', 'bodyElsewhere'];
 const noBody = (b) => ({
