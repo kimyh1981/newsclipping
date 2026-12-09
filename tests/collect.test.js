@@ -252,12 +252,12 @@ test('농업 섹션: 비료·탄소중립·벼·과수 키워드 기사를 언�
   assert.deepEqual(b.sections[0].sources[0].items.map((i) => i.title).slice(0, 2), ['과수 냉해 대책', '농협 조합장 선거']);
 });
 
-test('지난 원고 보관: 오늘 것과 사이트에 있던 지난 날짜를 합쳐 최근 7일만 archive/에 남긴다', async () => {
+test('지난 원고 보관: 오늘 것과 사이트에 있던 지난 날짜를 합쳐 최근 14일만 archive/에 남긴다', async () => {
   const fs = require('fs');
   const path = require('path');
   const out = fs.mkdtempSync(path.join(require('os').tmpdir(), 'arch-'));
   const site = 'https://kimyh1981.github.io/newsclipping/archive/';
-  const old = Object.fromEntries(['20260926', '20260927', '20260928', '20260929', '20260930', '20261001', '20261002', '20261003', '20261004']
+  const old = Object.fromEntries(['20260918', '20260919', '20260920', '20260921', '20260922', '20260923', '20260924', '20260925', '20260926', '20260927', '20260928', '20260929', '20260930', '20261001', '20261002', '20261003', '20261004']
     .map((d) => [d, { dateLabel: d, generatedAt: 'x', sections: [] }]));
   const files = { [`${site}index.json`]: JSON.stringify({ days: Object.keys(old).map((ymd) => ({ ymd })) }) };
   for (const [d, b] of Object.entries(old)) files[`${site}${d}.json`] = JSON.stringify(b);
@@ -266,12 +266,12 @@ test('지난 원고 보관: 오늘 것과 사이트에 있던 지난 날짜를 �
   const live = { generatedAt: '2026-10-04T22:00:00Z', dateLabel: '10월 5일', sections: [], audio: {}, earlier: {} }; // 서울 10월 5일
   const b = { generatedAt: '2026-10-05T21:00:00Z', dateLabel: '10월 6일', sections: [], audio: { ids: [] }, earlier: { x: [] } };
   const list = await archive(out, b, live, NOW, getText);
-  assert.deepEqual(list.map((d) => d.ymd), ['20261006', '20261005', '20261004', '20261002', '20261001', '20260930', '20260929']);
+  assert.deepEqual(list.map((d) => d.ymd), ['20261006', '20261005', '20261004', '20261002', '20261001', '20260930', '20260929', '20260928', '20260927', '20260926', '20260925', '20260924', '20260923', '20260922']);
   const saved = JSON.parse(fs.readFileSync(path.join(out, 'archive', '20261006.json'), 'utf8'));
   assert.equal(saved.audio, undefined); // 녹음·겹침 열쇠는 보관하지 않는다
   assert.equal(saved.earlier, undefined);
   assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'archive', 'index.json'), 'utf8')).days[0].label, '10월 6일');
-  assert.ok(!fs.existsSync(path.join(out, 'archive', '20260928.json')));
+  assert.ok(!fs.existsSync(path.join(out, 'archive', '20260921.json')));
 });
 
 test('지난 원고 보관: 예전 원고에 든 기사 본문(summary·body·say)은 모두 지우고 다시 올린다', async () => {

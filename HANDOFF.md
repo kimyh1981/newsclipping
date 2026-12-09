@@ -142,7 +142,7 @@ Pages Source는 **GitHub Actions**로 설정되어 있어야 합니다.
 - 자동 재생: **평일 06~08시(KST), 공휴일 제외**가 기본.
 - **무료 우선**. 유료 API는 쓰지 않음(음성은 무료 MS 엣지 TTS).
 - 주인 폰은 **갤럭시**. 아이폰도 염두(단축어).
-- 웹에서 **최근 7일 원고**를 날짜로 골라 볼 수 있게 유지.
+- 웹에서 **최근 14일 원고**를 날짜로 골라 볼 수 있게 유지.
 - **머지 요청·머지 알림마다** PR 번호와 앱 버전을 괄호로 함께 쓰고, APK 링크를 붙입니다. 예:
   > PR #50 (v1.50) 머지 부탁드립니다.
   > APK: https://github.com/kimyh1981/newsclipping/releases/latest/download/newsclipping.apk
