@@ -225,8 +225,8 @@ public class MainActivity extends Activity {
         keywordsVal = row(today, "국내농업 키워드", v -> showKeywords(), true);
         fertVal = row(today, "해외농업 키워드", v -> withBrief(this::showAbroad), false);
         if (BuildConfig.LESSONS) { // 라이트판에는 제품 공부·농업영어가 없다
-            LinearLayout study = section(newsPage, "뉴스 뒤에 듣기", "평일 아침 뉴스가 끝나면 제품 공부 한 회와 같은 회의 농업영어를 읽습니다.");
-            lessonVal = row(study, "제품 공부·농업영어 진도", v -> withBrief(this::showLessons), true);
+            LinearLayout study = section(newsPage, "뉴스 뒤에 듣기", "평일 아침 뉴스가 끝나면 제품 공부 한 회를 읽습니다. 농업영어와 1기 기초는 진도 화면에서 켜면 이어서 읽습니다.");
+            lessonVal = row(study, "제품 공부 진도 · 농업영어 켜기", v -> withBrief(this::showLessons), true);
             row(study, "사내 코드 (제품 공부 열기)", v -> askLessonCode(null), false).setText("");
         }
 
@@ -439,8 +439,12 @@ public class MainActivity extends Activity {
         List<String> sites = b.sites(prefs.sources(), prefs.order());
         prefs.setLogoSites(sites);
         logos.setSites(sites);
+        if (!b.lessons.isEmpty()) {
+            prefs.setMainCourse(b.mainCourse());
+            showLessonVal();
+        }
         // 앱을 켤 때 묻는다 (주인 요청 2026-10-18): 설치 후 한 번, 사내 코드가 바뀌면 한 번 더. 뉴스를 읽는 중(차에서 듣는 중)이면 묻지 않고 다음으로 미룬다.
-        if (BuildConfig.LESSONS && b.lessonsLocked && !codeAsked && (prefs.lessonOn() || prefs.englishOn())
+        if (BuildConfig.LESSONS && b.lessonsLocked && !codeAsked && prefs.studyOn()
                 && !b.lessonsSeal.equals(prefs.codeAskedSeal()) && !NewsService.isRunning()) {
             codeAsked = true;
             prefs.setCodeAskedSeal(b.lessonsSeal);
@@ -558,7 +562,7 @@ public class MainActivity extends Activity {
         customVal.setText(prefs.custom().isEmpty() ? "없음" : prefs.custom().size() + "곳");
         keywordsVal.setText(prefs.keywords().isEmpty() ? "없음" : String.join(", ", prefs.keywords()));
         fertVal.setText(prefs.abroadCountries().size() + "개국" + (prefs.abroadKeywords().isEmpty() ? "" : " · " + String.join(", ", prefs.abroadKeywords())));
-        if (lessonVal != null) lessonVal.setText(!prefs.lessonOn() && !prefs.englishOn() ? "끔" : (prefs.lessonRound() > 1 ? prefs.lessonRound() + "바퀴 · " : "") + prefs.lessonDone().size() + "회 완료");
+        showLessonVal();
         voiceVal.setText(prefs.voice().isEmpty() ? "자동" : "직접 고름");
         f1Val.setText(f1Label());
         rateVal.setText(Rules.rateLabel(prefs.rate()));
@@ -1357,63 +1361,84 @@ public class MainActivity extends Activity {
         }, "news-custom-check").start();
     }
 
-    /** 제품 공부 진도: 오늘 회, 남은 회(예정 날짜), 완료한 회(누르면 다시 듣기·다시 듣기 표시) */
+    private void showLessonVal() {
+        if (lessonVal == null) return;
+        int course = prefs.mainCourse(), round = prefs.lessonRound(course);
+        lessonVal.setText(!prefs.studyOn() ? "끔" : (round > 1 ? round + "바퀴 · " : "") + prefs.lessonDone(course).size() + "회 완료");
+    }
+
+    /** 공부 진도: 스위치 세 개와, 날마다 듣는 과정·켠 과정의 회차 목록. 1기와 농업영어는 켜야 목록에 나온다 (주인 결정 2026-12-26) */
     private void showLessons(Brief b) {
         if (b.lessonsLocked) { askLessonCode(prefs.lessonCode().isEmpty() ? null : "사내 코드가 맞지 않습니다. 바뀐 코드를 받았으면 새로 넣어 주세요."); return; }
         if (b.lessons.isEmpty()) {
             new Sheet(this).setMessage("제품 공부 원고가 아직 서버에 없습니다. 내일 아침 원고부터 들어옵니다.").setPositiveButton("확인", null).show();
             return;
         }
-        List<Integer> all = Lessons.numbers(b.lessons);
-        java.util.Map<Integer, String> done = prefs.lessonDone();
-        List<Integer> stars = prefs.lessonStars();
-        int round = prefs.lessonRound();
-        int todayN = prefs.lessonForToday(all, false);
+        int main = b.mainCourse();
+        int basics = main == Lessons.BASIC ? 0 : b.course(Lessons.BASIC).size(), english = b.course(Lessons.ENGLISH).size();
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout onOff = group(list, null);
+        LinearLayout courses = new LinearLayout(this);
+        courses.setOrientation(LinearLayout.VERTICAL);
+        list.addView(courses);
+        Sheet[] dlg = new Sheet[1];
+        Runnable fill = () -> {
+            courses.removeAllViews();
+            for (int c : Lessons.courses(main, true, prefs.basicOn(), prefs.englishOn())) addCourse(courses, b, c, dlg);
+        };
+        switchRow(onOff, "평일 뉴스 뒤에 " + Lessons.name(main), prefs::setLessonOn, basics + english > 0).setChecked(prefs.lessonOn());
+        if (basics > 0) switchRow(onOff, "이어서 1기 기초 " + basics + "회", on -> { prefs.setBasicOn(on); fill.run(); }, english > 0).setChecked(prefs.basicOn());
+        if (english > 0) switchRow(onOff, "이어서 농업영어 " + english + "회", on -> { prefs.setEnglishOn(on); fill.run(); }, false).setChecked(prefs.englishOn());
+        fill.run();
+        dlg[0] = new Sheet(this).setTitle("제품 공부").setView(list).setPositiveButton("닫기", null).show();
+    }
+
+    /** 한 과정의 목록: 오늘 회, 남은 회(예정 날짜), 완료한 회(누르면 다시 듣기·다시 듣기 표시) */
+    private void addCourse(LinearLayout list, Brief b, int course, Sheet[] dlg) {
+        List<Integer> all = b.course(course);
+        if (all.isEmpty()) return;
+        java.util.Map<Integer, String> done = prefs.lessonDone(course);
+        List<Integer> stars = prefs.lessonStars(course);
+        int round = prefs.lessonRound(course);
+        int todayN = prefs.lessonForToday(course, all, false);
         boolean nextRound = done.size() >= all.size();
         List<Integer> order = Lessons.order(all, stars, nextRound ? round + 1 : round);
         java.util.Map<Integer, String> left = Lessons.schedule(order, nextRound ? new java.util.HashMap<>() : done, Prefs.today());
 
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        Sheet[] dlg = new Sheet[1];
-        LinearLayout onOff = group(list, null);
-        switchRow(onOff, "평일 뉴스 뒤에 제품 공부", prefs::setLessonOn, true).setChecked(prefs.lessonOn());
-        switchRow(onOff, "이어서 같은 회의 농업영어", prefs::setEnglishOn, false).setChecked(prefs.englishOn());
-
-        Brief.Lesson t = b.lesson(todayN);
+        TextView name = text(Lessons.name(course) + (round > 1 ? " · " + round + "바퀴째" : "") + " · " + done.size() + "/" + all.size(), 17, label);
+        name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        name.setPadding(dp(16), dp(22), dp(16), 0);
+        list.addView(name);
+        Brief.Lesson t = b.lesson(Lessons.key(course, todayN));
         if (t != null) {
             LinearLayout g = group(list, (done.containsKey(todayN) && !nextRound ? "오늘 (들음)" : "오늘") + " · " + Lessons.label(left.containsKey(todayN) ? left.get(todayN) : Prefs.today()));
-            lessonRow(g, todayN + "회 " + t.title, "▶", label, false, () -> { dlg[0].dismiss(); NewsService.playLesson(this, todayN); });
+            lessonRow(g, todayN + "회 " + t.title, "▶", label, false, () -> { dlg[0].dismiss(); NewsService.playLesson(this, t.key()); });
         }
         List<java.util.Map.Entry<Integer, String>> rest = new ArrayList<>();
-        for (java.util.Map.Entry<Integer, String> e : left.entrySet()) if (e.getKey() != todayN && b.lesson(e.getKey()) != null) rest.add(e);
+        for (java.util.Map.Entry<Integer, String> e : left.entrySet()) if (e.getKey() != todayN) rest.add(e);
         if (!rest.isEmpty()) {
             LinearLayout g = group(list, "남은 회 · 평일 하루 한 회");
             for (int i = 0; i < rest.size(); i++) {
-                Brief.Lesson l = b.lesson(rest.get(i).getKey());
-                lessonRow(g, l.n + "회 " + l.title, Lessons.label(rest.get(i).getValue()), secondary, i < rest.size() - 1, () -> { dlg[0].dismiss(); NewsService.playLesson(this, l.n); });
+                Brief.Lesson l = b.lesson(Lessons.key(course, rest.get(i).getKey()));
+                lessonRow(g, l.n + "회 " + l.title, Lessons.label(rest.get(i).getValue()), secondary, i < rest.size() - 1, () -> { dlg[0].dismiss(); NewsService.playLesson(this, l.key()); });
             }
         }
         List<java.util.Map.Entry<Integer, String>> fin = new ArrayList<>();
-        for (java.util.Map.Entry<Integer, String> e : done.entrySet()) if (b.lesson(e.getKey()) != null) fin.add(e);
+        for (java.util.Map.Entry<Integer, String> e : done.entrySet()) if (all.contains(e.getKey())) fin.add(e);
         if (!fin.isEmpty()) {
             LinearLayout g = group(list, "완료 · 누르면 다시 듣기, 길게 누르면 ★ 다시 듣기 표시");
             for (int i = 0; i < fin.size(); i++) {
-                Brief.Lesson l = b.lesson(fin.get(i).getKey());
+                Brief.Lesson l = b.lesson(Lessons.key(course, fin.get(i).getKey()));
                 String day = Lessons.label(fin.get(i).getValue());
-                TextView v = lessonRow(g, "✓ " + l.n + "회 " + l.title, (stars.contains(l.n) ? "★ " : "") + day, label, i < fin.size() - 1, () -> { dlg[0].dismiss(); NewsService.playLesson(this, l.n); });
+                TextView v = lessonRow(g, "✓ " + l.n + "회 " + l.title, (stars.contains(l.n) ? "★ " : "") + day, label, i < fin.size() - 1, () -> { dlg[0].dismiss(); NewsService.playLesson(this, l.key()); });
                 ((View) v.getParent()).setOnLongClickListener(x -> {
-                    prefs.toggleStar(l.n);
-                    v.setText((prefs.lessonStars().contains(l.n) ? "★ " : "") + day);
+                    prefs.toggleStar(course, l.n);
+                    v.setText((prefs.lessonStars(course).contains(l.n) ? "★ " : "") + day);
                     return true;
                 });
             }
         }
-        dlg[0] = new Sheet(this)
-                .setTitle("제품 공부·농업영어" + (round > 1 ? " · " + round + "바퀴째" : "") + " · " + done.size() + "/" + all.size())
-                .setView(list)
-                .setPositiveButton("닫기", null)
-                .show();
     }
 
     /** 팝업 안의 회색 소제목 + 흰 둥근 묶음 */

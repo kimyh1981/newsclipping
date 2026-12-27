@@ -70,12 +70,16 @@ function wanted(b) {
   for (const { it } of items) add(brief.sentence(it.spoken), 'headline');
   // 기사 본문은 녹음하지 않는다: 서버는 본문을 받지 않고, 앱이 들을 때 원래 기사에서 받아 폰 음성으로 읽는다 (저작권, 2026-10-18)
   // 제품 공부: 회차마다 기기가 고르므로 모든 회를 녹음해 둔다 (한 번 녹음하면 캐시로 계속 쓴다)
-  for (const ep of (b.lessons && b.lessons.product && b.lessons.product.episodes) || []) {
+  // product는 1기 기초, product2는 2기. 1기의 소개는 2기가 있으면 두 가지다: 새 앱(basicIntro)과 2기를 모르는 예전 앱(lessonIntro)
+  const course = (name) => (b.lessons && b.lessons[name] && b.lessons[name].episodes) || [];
+  const second = course('product2');
+  for (const ep of [...second, ...course('product')]) {
     add(brief.lessonIntro(ep.n, ep.title), 'lesson');
     for (const line of ep.lines) add(line, 'lesson');
   }
+  if (second.length) for (const ep of course('product')) add(brief.basicIntro(ep.n, ep.title), 'lesson');
   // 농업영어: 영어 줄은 영어 목소리로, 한국어 풀이 줄은 같은 한국어 목소리로
-  for (const ep of (b.lessons && b.lessons.english && b.lessons.english.episodes) || []) {
+  for (const ep of course('english')) {
     for (const line of ep.lines) add(line.en || line.ko, 'lesson', !!line.en);
   }
   const seen = new Set();

@@ -52,39 +52,61 @@ public class LessonsTest {
         assertTrue(Lessons.parseDone("").isEmpty());
     }
 
-    @Test public void lessonGoesBetweenNewsAndClosing() throws Exception {
-        JSONObject j = new JSONObject(read("tests/fixtures/briefing.json"));
+    private static Brief brief(JSONObject lessons) throws Exception {
+        return Brief.parse(new JSONObject(read("tests/fixtures/briefing.json")).put("lessons", lessons).toString());
+    }
+
+    // 2기 원고가 들어오기 전: 1기가 날마다 듣는 과정이고, 소개 줄도 예전 그대로
+    @Test public void basicCourseStaysMainUntilSecondArrives() throws Exception {
         JSONObject sample = new JSONObject(read("tests/fixtures/lessons-sample.json")); // 진짜 원고는 잠겨 있어 시험용 샘플로
-        j.put("lessons", new JSONObject().put("product", sample.getJSONObject("product")));
-        Brief b = Brief.parse(j.toString());
+        Brief b = brief(new JSONObject().put("product", sample.getJSONObject("product")));
         assertEquals(4, b.lessons.size());
-        Brief.Lesson l = b.lesson(1);
+        assertEquals(Lessons.BASIC, b.mainCourse());
+        Brief.Lesson l = b.lesson(Lessons.key(Lessons.BASIC, 1));
+        assertEquals(Brief.lessonIntro(1, l.title), l.lines.get(0).text);
         List<Brief.Line> news = b.lines(null);
-        List<Brief.Line> all = Brief.withLesson(news, l);
-        assertEquals(news.size() + 1 + l.lines.size() + 1, all.size());
+        List<Brief.Line> all = Brief.withLessons(news, Arrays.asList(l));
+        assertEquals(news.size() + 1 + l.lines.size(), all.size());
         assertEquals(news.get(news.size() - 1).text, all.get(all.size() - 1).text);
         int first = -1;
-        for (int i = 0; i < all.size(); i++) if (all.get(i).lesson == 1) { first = i; break; }
-        assertEquals(Brief.lessonIntro(1, l.title), all.get(first).text);
+        for (int i = 0; i < all.size(); i++) if (all.get(i).lesson == l.key()) { first = i; break; }
         assertEquals("", all.get(first - 1).text);
         assertEquals(0, all.get(all.size() - 1).lesson);
-        // 같은 회의 농업영어가 제품 공부 뒤에 이어진다: 영어 줄은 en, 따라 말할 틈은 pause
-        JSONObject k = new JSONObject(read("tests/fixtures/briefing.json"));
-        k.put("lessons", sample);
-        Brief e = Brief.parse(k.toString());
-        Brief.Lesson four = e.lesson(4);
-        assertEquals(4, four.english.size());
-        List<Brief.Line> both = Brief.withLesson(news, four, true, true);
-        assertEquals(news.size() + 1 + (1 + four.lines.size()) + 1 + four.english.size(), both.size()); // 빈 줄, 소개+제품, 빈 줄, 영어
-        boolean en = false, pause = false;
-        for (Brief.Line x : four.english) { assertTrue(x.english); assertEquals(4, x.lesson); en |= x.en; pause |= x.pause == 3000; }
-        assertTrue(en && pause);
-        List<Brief.Line> onlyEnglish = Brief.lessonLines(four, false, true);
-        assertEquals(four.english.size(), onlyEnglish.size());
-        assertTrue(Brief.lessonLines(four, false, false).isEmpty());
-        assertEquals(news, Brief.withLesson(news, four, false, false));
+        assertEquals(news, Brief.withLessons(news, new java.util.ArrayList<>()));
         // 원고 없는 브리핑(예전 서버)은 그대로
         assertTrue(Brief.parse(read("tests/fixtures/briefing.json")).lessons.isEmpty());
+    }
+
+    // 기본은 2기만, 1기와 농업영어는 켠 사람만 (주인 결정 2026-12-26)
+    @Test public void onlySecondCourseByDefault() {
+        assertEquals(Arrays.asList(Lessons.SECOND), Lessons.courses(Lessons.SECOND, true, false, false));
+        assertEquals(Arrays.asList(Lessons.SECOND, Lessons.BASIC, Lessons.ENGLISH), Lessons.courses(Lessons.SECOND, true, true, true));
+        assertEquals(Arrays.asList(Lessons.ENGLISH), Lessons.courses(Lessons.SECOND, false, false, true));
+        assertEquals(Arrays.asList(Lessons.BASIC), Lessons.courses(Lessons.BASIC, true, true, false)); // 1기를 두 번 읽지 않는다
+        assertTrue(Lessons.courses(Lessons.SECOND, false, false, false).isEmpty());
+    }
+
+    @Test public void coursesFollowEachOtherWithTheirOwnNumbers() throws Exception {
+        Brief b = brief(new JSONObject(read("tests/fixtures/lessons-sample.json")));
+        assertEquals(Lessons.SECOND, b.mainCourse());
+        assertEquals(Arrays.asList(1, 2), b.course(Lessons.SECOND));
+        assertEquals(Arrays.asList(1, 2, 3, 4), b.course(Lessons.BASIC));
+        assertEquals(Arrays.asList(1, 2, 3, 4), b.course(Lessons.ENGLISH));
+        Brief.Lesson second = b.lesson(Lessons.key(Lessons.SECOND, 1)), basic = b.lesson(Lessons.key(Lessons.BASIC, 1)), english = b.lesson(Lessons.key(Lessons.ENGLISH, 4));
+        assertEquals(Brief.lessonIntro(1, "샘플 심화 1회"), second.lines.get(0).text);
+        assertEquals(Brief.basicIntro(1, "샘플 제품 1회"), basic.lines.get(0).text);
+        assertEquals(4, english.lines.size());
+        boolean en = false, pause = false;
+        for (Brief.Line x : english.lines) { assertEquals(english.key(), x.lesson); en |= x.en; pause |= x.pause == 3000; }
+        assertTrue(en && pause);
+        assertEquals(Lessons.ENGLISH, Lessons.courseOf(english.key()));
+        assertEquals(4, Lessons.numberOf(english.key()));
+        assertNull(b.lesson(Lessons.key(Lessons.SECOND, -1))); // 들을 회가 없음
+        // 뉴스 → 2기 → 1기 → 농업영어 → 맺음말, 사이마다 빈 줄이라 진행바도 따로 끊긴다
+        List<Brief.Line> news = b.lines(null);
+        List<Brief.Line> all = Brief.withLessons(news, Arrays.asList(second, basic, english));
+        assertEquals(news.size() + 3 + second.lines.size() + basic.lines.size() + 4, all.size());
+        assertEquals(Chapters.of(news, it -> "").count() + 3, Chapters.of(all, it -> "").count());
     }
 
     // 세계 비료시장 주간 브리핑: 서버(tools/report.js)가 잠근 시험 원고를 사내 코드로 풀고, 맨 끝에 넣는다 (2026-11-20, 순서 11-23)
@@ -129,9 +151,9 @@ public class LessonsTest {
             Brief.lessonCode = " test-code ";
             Brief ok = Brief.parse(j.toString());
             assertFalse(ok.lessonsLocked);
-            assertEquals(4, ok.lessons.size());
-            assertEquals("샘플 제품 1회", ok.lesson(1).title);
-            assertEquals(4, ok.lesson(4).english.size());
+            assertEquals(4 + 2 + 4, ok.lessons.size());
+            assertEquals("샘플 제품 1회", ok.lesson(Lessons.key(Lessons.BASIC, 1)).title);
+            assertEquals("샘플 심화 1회", ok.lesson(Lessons.key(Lessons.SECOND, 1)).title);
             assertEquals(new JSONObject(read("tests/fixtures/lessons-enc.json")).getString("salt"), ok.lessonsSeal); // 다시 잠그면 바뀌는 표시
             assertEquals("", Brief.parse(read("tests/fixtures/briefing.json")).lessonsSeal);
         } finally {

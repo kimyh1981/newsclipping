@@ -43,7 +43,7 @@ GitHub Actions (새벽·오후)                     폰/웹
 - **서버는 기사 본문을 받거나 저장·녹음·공개하지 않습니다**(저작권, 2026-10-18). 기사마다 제목·언론사·원래 기사 주소(`link`)·시각만 두고, 본문은 앱이 들을 때 원래 기사에서 직접 받습니다. 지난 원고(`archive/`)도 다시 올릴 때 summary·body·say를 지웁니다.
 - 앱은 서버가 만든 `briefing.json`을 받아 사용자가 고른 언론사로 원고를 만들고, 녹음된 줄은 `audio/` 파일로, 나머지는 폰 TTS로 읽습니다.
 - 해외 키워드 뉴스(`Abroad.java`, `Countries.java`)는 앱에서 직접 구글 뉴스 검색 + 무료 구글 번역(gtx)으로 만듭니다.
-- 제품 공부·농업영어: **잠겨 있습니다**(퇴사자가 못 보게, 2026-10-17 A안). 저장소에는 `lessons/lessons.enc.json`만 있고, 원문(`product.json`, `english.json`, `make_english.py`, 음성 en-US-AndrewNeural -10%)은 주인 PC `H:\Newscliping\_lessons\`(git 제외)에 있습니다. 고치는 법: `_lessons`의 원문을 고침 → `node tools/lessons-crypt.js seal --code-file _keys/lesson-code.txt` → `lessons.enc.json` 커밋. 서버는 비밀값 `LESSON_CODE`로 풀어 녹음만 하고, 공개 원고에는 `lessonsEnc`(잠긴 채)로 넣습니다. 앱(정식판)은 제품공부를 처음 열 때 사내 코드를 물어 `LessonLock`으로 풉니다. **퇴사자가 나오면** 새 코드로 seal → `LESSON_CODE` 교체 → 직원들에게 새 코드 공지. 진행도는 폰에 저장(`Lessons.java`, `Prefs`). 평일 오전에만 붙습니다. 영어 줄은 F1을 켜도 서버의 원어민 녹음으로 틉니다(F1은 우리말 목소리라 영어 발음이 어색함, v1.100 `NewsService.fetchEnglish`, 크기는 `EN_CLIP_VOLUME`로 F1에 맞춤).
+- 제품 공부·농업영어: **잠겨 있습니다**(퇴사자가 못 보게, 2026-10-17 A안). 저장소에는 `lessons/lessons.enc.json`만 있고, 원문(`product.json`, `english.json`, `make_english.py`, 음성 en-US-AndrewNeural -10%)은 주인 PC `H:\Newscliping\_lessons\`(git 제외)에 있습니다. 고치는 법: `_lessons`의 원문을 고침 → `node tools/lessons-crypt.js seal --code-file _keys/lesson-code.txt` → `lessons.enc.json` 커밋. 서버는 비밀값 `LESSON_CODE`로 풀어 녹음만 하고, 공개 원고에는 `lessonsEnc`(잠긴 채)로 넣습니다. 앱(정식판)은 제품공부를 처음 열 때 사내 코드를 물어 `LessonLock`으로 풉니다. **퇴사자가 나오면** 새 코드로 seal → `LESSON_CODE` 교체 → 직원들에게 새 코드 공지. 진행도는 폰에 저장(`Lessons.java`, `Prefs`). 평일 오전에만 붙습니다. **과정은 셋**(v1.103): `product` 1기 기초, `product2` 2기, `english` 농업영어. 날마다 듣는 것은 2기(`product2`가 없으면 1기)뿐이고, 1기와 농업영어는 진도 화면의 스위치를 켠 사람만 이어서 듣습니다(기본 꺼짐, 주인 결정 2026-12-26). 진도는 과정마다 따로 저장합니다. 2기 원고는 `_lessons/product2.json`(회 번호 1~20)으로 두고 seal 하면 앱이 알아서 2기로 넘어가고, v1.102 이하 앱은 지금처럼 1기를 읽습니다. 영어 줄은 F1을 켜도 서버의 원어민 녹음으로 틉니다(F1은 우리말 목소리라 영어 발음이 어색함, v1.100 `NewsService.fetchEnglish`, 크기는 `EN_CLIP_VOLUME`로 F1에 맞춤).
 
 ## 3. 워크플로·배포
 
@@ -124,6 +124,7 @@ Pages Source는 **GitHub Actions**로 설정되어 있어야 합니다.
 | #75 | 1.75 | 저작권 위험 줄이기: 서버는 제목·언론사·원문 링크만(본문 수집·녹음·보관 안 함), '전체 듣기'는 폰이 원문을 열어 본문만 뽑아 읽음(`ArticleReader`), 전체 듣기 중 오른쪽 쓸기로 헤드라인 복귀, 자막 '원문 보기'. 해외 언론 기사는 원문 도메인으로 나라 밝힘. 영문 고유명사(KIA→기아). 회사 이름 노출 제거 |
 | #76 | 1.76 | 전체 듣기 본문 뽑기 보강(실제 기사 32곳 점검: 태그 흔적·바닥글·위젯·영어 홍보·기자명·대괄호 홍보·기호 거르기), 외국어 기사는 우리말로 옮겨 읽기, 원문 15초 대기, F1 숫자 '팔천 백 이만' 띄우기, news-check 경로 보강 |
 | #77 | 1.77 | 빨리 듣기(자막: 누른 채 2배·두 번 눌러 유지 3배, F1이 못 따라가면 2배로 / 홈 이전·다음: 누른 채 2배), 전체 듣기 위·아래 쓸기로 문단 넘기기, 해외 뉴스의 한국 이야기는 '한국,' |
+| #103 | 1.103 | 제품 공부 과정 나누기: 2기만 기본, 1기 기초·농업영어는 스위치를 켜면 이어 듣기, 진도는 과정마다 따로 |
 
 자세한 내용은 각 PR 설명과 커밋 메시지를 보세요.
 

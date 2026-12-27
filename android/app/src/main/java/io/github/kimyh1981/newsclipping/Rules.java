@@ -82,7 +82,7 @@ public final class Rules {
         return 0;
     }
 
-    // 제품 공부·농업영어 안에서 넘기기. kind[i]: 1 제품 공부, 2 농업영어, 0 그 밖, -1 빈 줄
+    // 제품 공부·농업영어 안에서 넘기기. kind[i]: 과정(Lessons: 1기 1, 2기 2, 농업영어 3), 0 그 밖, -1 빈 줄
 
     /** 다음 문단(빈 줄이 아닌 줄). 코너 끝이면 코너 다음 줄 */
     public static int nextParagraph(int[] kind, int cur) {
@@ -100,14 +100,10 @@ public final class Rules {
         return cur;
     }
 
-    /** 제품 공부 중이면 이어지는 농업영어 첫 줄, 농업영어 중이거나 영어가 없으면 코너가 끝난 뒤 첫 줄 */
+    /** 지금 과정이 끝난 뒤의 첫 줄: 이어지는 다음 과정, 없으면 맺음말 */
     public static int skipLesson(int[] kind, int cur) {
         int i = cur + 1;
-        if (kind[cur] == 1) {
-            while (i < kind.length && (kind[i] == 1 || kind[i] == -1)) i++;
-            if (i < kind.length && kind[i] == 2) return i;
-        }
-        while (i < kind.length && (kind[i] == 2 || kind[i] == -1)) i++;
+        while (i < kind.length && (kind[i] == kind[cur] || kind[i] == -1)) i++;
         return Math.min(i, Math.max(0, kind.length - 1));
     }
 

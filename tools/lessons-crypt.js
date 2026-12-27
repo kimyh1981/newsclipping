@@ -50,9 +50,13 @@ if (require.main === module) {
   const code = codeFrom(args);
   if (cmd === 'seal') {
     const obj = {};
-    for (const name of ['product', 'english']) obj[name] = JSON.parse(fs.readFileSync(path.join(PLAIN, `${name}.json`), 'utf8'));
+    // product 1기 기초, product2 2기(있을 때만), english 농업영어
+    for (const name of ['product', 'product2', 'english']) {
+      const f = path.join(PLAIN, `${name}.json`);
+      if (name !== 'product2' || fs.existsSync(f)) obj[name] = JSON.parse(fs.readFileSync(f, 'utf8'));
+    }
     fs.writeFileSync(ENC, JSON.stringify(seal(obj, code)) + '\n');
-    console.log(`잠금: ${path.relative(ROOT, ENC)} (제품 공부 ${obj.product.episodes.length}회, 농업영어 ${(obj.english.episodes || []).length}회)`);
+    console.log(`잠금: ${path.relative(ROOT, ENC)} (제품 공부 1기 ${obj.product.episodes.length}회, 2기 ${obj.product2 ? obj.product2.episodes.length : 0}회, 농업영어 ${(obj.english.episodes || []).length}회)`);
   } else if (cmd === 'open') {
     const obj = open(JSON.parse(fs.readFileSync(ENC, 'utf8')), code);
     fs.mkdirSync(PLAIN, { recursive: true });

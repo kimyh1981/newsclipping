@@ -10,12 +10,34 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 제품 공부 진도: 평일 뉴스 뒤에 한 회씩, 끝까지 들은 회는 완료.
+ * 공부 과정 세 가지(제품 공부 1기 기초, 2기, 농업영어)와 과정마다 따로 세는 진도.
+ * 날마다 듣는 것은 2기뿐이고, 1기와 농업영어는 설정에서 켠 사람만 이어서 듣는다 (주인 결정 2026-12-26).
+ * 진도: 평일 뉴스 뒤에 한 회씩, 끝까지 들은 회는 완료.
  * 첫 바퀴는 1회부터 차례로, 다 들으면 두 번째 바퀴는 '다시 듣기'로 표시한 회부터.
  * 같은 날 다시 들으면 그날 회를 다시 읽는다 (다음 회로 넘어가지 않는다).
  */
 final class Lessons {
+    static final int BASIC = 1, SECOND = 2, ENGLISH = 3;
+
     private Lessons() {}
+
+    /** 과정과 회 번호를 한 숫자로 (0은 '공부가 아님'): 2기 5회 = 2005 */
+    static int key(int course, int n) { return course * 1000 + n; }
+    static int courseOf(int key) { return key / 1000; }
+    static int numberOf(int key) { return key % 1000; }
+
+    static String name(int course) {
+        return course == ENGLISH ? "농업영어" : course == SECOND ? "제품 공부 2기" : "제품 공부 1기";
+    }
+
+    /** 오늘 뉴스 뒤에 이어 읽을 과정들. main: 날마다 듣는 과정(Brief.mainCourse), 나머지는 켰는지 */
+    static List<Integer> courses(int main, boolean mainOn, boolean basicOn, boolean englishOn) {
+        List<Integer> out = new ArrayList<>();
+        if (mainOn) out.add(main);
+        if (basicOn && main != BASIC) out.add(BASIC);
+        if (englishOn) out.add(ENGLISH);
+        return out;
+    }
 
     /** 이번 바퀴의 순서: 첫 바퀴는 번호 순, 다음 바퀴부터는 다시 듣기 표시한 회를 앞으로 */
     static List<Integer> order(List<Integer> all, List<Integer> starred, int round) {
@@ -85,11 +107,5 @@ final class Lessons {
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<Integer, String> e : done.entrySet()) sb.append(sb.length() == 0 ? "" : ",").append(e.getKey()).append('=').append(e.getValue());
         return sb.toString();
-    }
-
-    static List<Integer> numbers(List<Brief.Lesson> lessons) {
-        List<Integer> out = new ArrayList<>();
-        for (Brief.Lesson l : lessons) out.add(l.n);
-        return out;
     }
 }

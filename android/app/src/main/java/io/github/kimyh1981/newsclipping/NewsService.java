@@ -198,11 +198,11 @@ public class NewsService extends Service {
         }
     }
 
-    /** 제품 공부 n회만 듣는다. 읽는 중이면 끄고 잠시 뒤 시작한다 */
-    static void playLesson(Context c, int n) {
+    /** 공부 한 회(Lessons.key)만 듣는다. 읽는 중이면 끄고 잠시 뒤 시작한다 */
+    static void playLesson(Context c, int key) {
         Context app = c.getApplicationContext();
         Runnable go = () -> {
-            Intent i = new Intent(app, NewsService.class).setAction(ACTION_PLAY).putExtra(EXTRA_MANUAL, true).putExtra(EXTRA_LESSON, n);
+            Intent i = new Intent(app, NewsService.class).setAction(ACTION_PLAY).putExtra(EXTRA_MANUAL, true).putExtra(EXTRA_LESSON, key);
             app.startForegroundService(i);
         };
         NewsService s = running;
@@ -238,12 +238,11 @@ public class NewsService extends Service {
     static final class Caption {
         final String source, title, text;
         final boolean full;
-        /** 제품 공부·농업영어 회 번호 (뉴스면 0)와 농업영어인지 */
+        /** 제품 공부·농업영어 회의 열쇠 (Lessons.key, 뉴스면 0) */
         final int lesson;
-        final boolean english;
-        Caption(String source, String title, String text, boolean full) { this(source, title, text, full, 0, false); }
-        Caption(String source, String title, String text, boolean full, int lesson, boolean english) {
-            this.source = source; this.title = title; this.text = text; this.full = full; this.lesson = lesson; this.english = english;
+        Caption(String source, String title, String text, boolean full) { this(source, title, text, full, 0); }
+        Caption(String source, String title, String text, boolean full, int lesson) {
+            this.source = source; this.title = title; this.text = text; this.full = full; this.lesson = lesson;
         }
     }
     private static volatile Caption caption;
@@ -474,7 +473,8 @@ public class NewsService extends Service {
             script.add(new Brief.Line("뉴스를 가져오지 못했습니다. 인터넷 연결을 확인해 주세요.", null));
         } else if (lessonOnly > 0) {
             Brief.Lesson l = brief.lesson(lessonOnly);
-            script = l == null ? new ArrayList<>() : Brief.lessonLines(l, true, true);
+            script = new ArrayList<>();
+            if (l != null) script.addAll(l.lines);
             if (script.isEmpty()) script.add(new Brief.Line("이 회차 원고를 찾지 못했습니다.", null));
         } else if (!brief.playToday && !manual) {
             main.post(this::finish); // 주말·공휴일: 자동으로는 읽지 않는다
@@ -504,9 +504,15 @@ public class NewsService extends Service {
             }
             script = brief.linesOf(picked, Brief.koreanDate(now), evening);
             // 평일 아침이면 뉴스 뒤에 제품 공부 한 회 (주말·공휴일은 진도를 넘기지 않는다. 오후 원고에는 붙이지 않는다, 주인 요청 2026-10-14)
-            if (BuildConfig.LESSONS && brief.playToday && !evening && (prefs.lessonOn() || prefs.englishOn()) && !brief.lessons.isEmpty()) {
-                script = Brief.withLesson(script, brief.lesson(prefs.lessonForToday(Lessons.numbers(brief.lessons), true)), prefs.lessonOn(), prefs.englishOn());
-            } else if (BuildConfig.LESSONS && brief.playToday && !evening && (prefs.lessonOn() || prefs.englishOn()) && brief.lessonsLocked && script.size() > 1) {
+            // 2기만 기본이고, 1기 기초와 농업영어는 켠 사람만 그 뒤에 한 회씩 (주인 결정 2026-12-26)
+            if (BuildConfig.LESSONS && brief.playToday && !evening && prefs.studyOn() && !brief.lessons.isEmpty()) {
+                List<Brief.Lesson> today = new ArrayList<>();
+                for (int course : Lessons.courses(brief.mainCourse(), prefs.lessonOn(), prefs.basicOn(), prefs.englishOn())) {
+                    Brief.Lesson l = brief.lesson(Lessons.key(course, prefs.lessonForToday(course, brief.course(course), true)));
+                    if (l != null) today.add(l);
+                }
+                script = Brief.withLessons(script, today);
+            } else if (BuildConfig.LESSONS && brief.playToday && !evening && prefs.studyOn() && brief.lessonsLocked && script.size() > 1) {
                 // 잠긴 제품 공부: 사내 코드가 없거나 바뀌었다. 맺음말 앞에 한 번 알린다 (주인 요청 2026-10-18)
                 script = new ArrayList<>(script);
                 script.add(script.size() - 1, new Brief.Line(LOCKED_NOTICE, null));
@@ -953,8 +959,7 @@ public class NewsService extends Service {
         int i = Integer.parseInt(s.id.substring(1, s.id.indexOf('.')));
         Brief.Item it = i < lines.size() ? lines.get(i).item : null;
         int lesson = i < lines.size() ? lines.get(i).lesson : 0;
-        boolean english = i < lines.size() && lines.get(i).english;
-        caption = lesson > 0 ? new Caption(english ? "농업영어" : "바이오플랜 제품 공부", lesson + "회", s.text, false, lesson, english)
+        caption = lesson > 0 ? new Caption(Lessons.name(Lessons.courseOf(lesson)), Lessons.numberOf(lesson) + "회", s.text, false, lesson)
                 : it == null ? new Caption("뉴스클리핑", "", s.text, false) : new Caption(it.source, it.title, s.text, full);
         Runnable c = onCaption;
         if (c != null) c.run();
@@ -1094,17 +1099,17 @@ public class NewsService extends Service {
         return it == null ? "" : it.link;
     }
 
-    /** 줄마다 제품 공부(1)·농업영어(2)·그 밖(0), 빈 줄은 -1 */
+    /** 줄마다 공부 과정(Lessons)·그 밖(0), 빈 줄은 -1 */
     private int[] lessonOf() {
         int[] f = new int[lines.size()];
         for (int i = 0; i < f.length; i++) {
             Brief.Line l = lines.get(i);
-            f[i] = l.text.isEmpty() ? -1 : l.lesson == 0 ? 0 : l.english ? 2 : 1;
+            f[i] = l.text.isEmpty() ? -1 : Lessons.courseOf(l.lesson);
         }
         return f;
     }
 
-    /** 제품 공부 중이면 같은 회의 농업영어 첫 줄로, 농업영어 중(또는 영어가 없으면)이면 그 회 다음 줄(맺음말)로 */
+    /** 듣던 회를 건너뛰어 이어지는 다음 과정으로, 없으면 맺음말로 */
     private void skipLesson() {
         if (!inLesson()) return;
         jump(Rules.skipLesson(lessonOf(), current));

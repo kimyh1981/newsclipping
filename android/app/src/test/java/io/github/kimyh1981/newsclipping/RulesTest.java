@@ -106,6 +106,10 @@ public class RulesTest {
         assertEquals(6, Rules.skipLesson(k, 3)); // 제품 → 영어
         assertEquals(9, Rules.skipLesson(k, 6)); // 영어 → 맺음말
         assertEquals(5, Rules.skipLesson(new int[] {0, -1, 1, 1, -1, 0}, 2)); // 영어가 없으면 맺음말
+        int[] all = {0, -1, 2, 2, -1, 1, 1, -1, 3, -1, 0}; // 2기 → 1기 → 농업영어 → 맺음말
+        assertEquals(5, Rules.skipLesson(all, 2));
+        assertEquals(8, Rules.skipLesson(all, 5));
+        assertEquals(10, Rules.skipLesson(all, 8));
     }
 
     @Test public void typedCountIsClamped() {

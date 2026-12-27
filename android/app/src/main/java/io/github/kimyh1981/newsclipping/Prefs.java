@@ -22,6 +22,9 @@ final class Prefs {
         this.c = c.getApplicationContext();
         p = c.getSharedPreferences("newsclipping", Context.MODE_PRIVATE);
         Brief.lessonCode = lessonCode(); // 원고를 읽기 전에 늘 Prefs를 만들므로 여기서 넣어 둔다
+        // 예전에는 농업영어가 1기와 한 회씩 묶여 있었다: 함께 들은 데까지를 농업영어의 진도로 한 번 옮긴다
+        if (!p.contains("englishDone")) p.edit().putString("englishDone", p.getBoolean("englishOn", true) ? p.getString("lessonDone", "") : "")
+                .putInt("englishRound", p.getInt("lessonRound", 1)).apply();
     }
 
     /** 사내 코드를 물었던 잠금 표시: 같은 잠금이면 다시 묻지 않는다 (설치 후 한 번, 코드가 바뀌면 한 번 더) */
@@ -78,55 +81,71 @@ final class Prefs {
     List<String> keywords() { return split(p.getString("keywords", "")); }
     void setKeywords(List<String> words) { p.edit().putString("keywords", String.join(",", words)).apply(); }
 
-    // ---- 제품 공부 진도 ----
+    // ---- 제품 공부·농업영어 ----
 
-    /** 평일 뉴스 뒤에 제품 공부 한 회를 읽는다 */
+    /** 평일 뉴스 뒤에 제품 공부(2기, 아직 없으면 1기) 한 회를 읽는다 */
     boolean lessonOn() { return p.getBoolean("lessonOn", true); }
     void setLessonOn(boolean v) { p.edit().putBoolean("lessonOn", v).apply(); }
-    /** 제품 공부 뒤에 같은 회의 농업영어 */
-    boolean englishOn() { return p.getBoolean("englishOn", true); }
-    void setEnglishOn(boolean v) { p.edit().putBoolean("englishOn", v).apply(); }
+    /** 이어서 1기 기초도 한 회: 켠 사람만 (기본 꺼짐, 주인 결정 2026-12-26) */
+    boolean basicOn() { return p.getBoolean("basicCourseOn", false); }
+    void setBasicOn(boolean v) { p.edit().putBoolean("basicCourseOn", v).apply(); }
+    /** 이어서 농업영어도 한 회: 켠 사람만 (예전 스위치 "englishOn"은 기본이 켜짐이었으므로 새 이름으로) */
+    boolean englishOn() { return p.getBoolean("englishCourseOn", false); }
+    void setEnglishOn(boolean v) { p.edit().putBoolean("englishCourseOn", v).apply(); }
+    /** 뉴스 뒤에 읽을 공부가 하나라도 켜져 있는지 */
+    boolean studyOn() { return lessonOn() || basicOn() || englishOn(); }
+
+    /** 홈 화면의 진도 표시에 쓰는, 마지막으로 본 원고의 날마다 듣는 과정 */
+    int mainCourse() { return p.getInt("mainCourse", Lessons.BASIC); }
+    void setMainCourse(int course) { if (course != mainCourse()) p.edit().putInt("mainCourse", course).apply(); }
+
+    // 진도는 과정마다 따로 저장한다. 1기는 예전 이름("lessonDone" 등)을 그대로 쓴다: 지금까지 들은 기록이 남는다
+    private static String course(int course, String what) {
+        return (course == Lessons.ENGLISH ? "english" : course == Lessons.SECOND ? "second" : "lesson") + what;
+    }
 
     /** 이번 바퀴에서 끝까지 들은 회 → 들은 날 */
-    java.util.Map<Integer, String> lessonDone() { return Lessons.parseDone(p.getString("lessonDone", "")); }
-    int lessonRound() { return p.getInt("lessonRound", 1); }
+    java.util.Map<Integer, String> lessonDone(int course) { return Lessons.parseDone(p.getString(course(course, "Done"), "")); }
+    int lessonRound(int course) { return p.getInt(course(course, "Round"), 1); }
 
-    void markLessonDone(int n) {
-        java.util.Map<Integer, String> done = lessonDone();
+    /** key: Lessons.key */
+    void markLessonDone(int key) {
+        int course = Lessons.courseOf(key), n = Lessons.numberOf(key);
+        java.util.Map<Integer, String> done = lessonDone(course);
         if (!done.containsKey(n)) done.put(n, today());
-        p.edit().putString("lessonDone", Lessons.doneString(done)).apply();
+        p.edit().putString(course(course, "Done"), Lessons.doneString(done)).apply();
     }
 
     /** 다시 듣기로 표시한 회 (다음 바퀴에서 먼저) */
-    List<Integer> lessonStars() {
+    List<Integer> lessonStars(int course) {
         List<Integer> out = new ArrayList<>();
-        for (String x : split(p.getString("lessonStars", ""))) { try { out.add(Integer.parseInt(x)); } catch (NumberFormatException ignored) { } }
+        for (String x : split(p.getString(course(course, "Stars"), ""))) { try { out.add(Integer.parseInt(x)); } catch (NumberFormatException ignored) { } }
         return out;
     }
 
-    void toggleStar(int n) {
-        List<Integer> stars = lessonStars();
+    void toggleStar(int course, int n) {
+        List<Integer> stars = lessonStars(course);
         if (!stars.remove(Integer.valueOf(n))) stars.add(n);
         List<String> s = new ArrayList<>();
         for (int x : stars) s.add(String.valueOf(x));
-        p.edit().putString("lessonStars", String.join(",", s)).apply();
+        p.edit().putString(course(course, "Stars"), String.join(",", s)).apply();
     }
 
-    /** 오늘 들을 회: 오늘 이미 정했으면 그 회, 아니면 이번 바퀴의 다음 회(다 들었으면 다음 바퀴의 첫 회).
+    /** 그 과정에서 오늘 들을 회: 오늘 이미 정했으면 그 회, 아니면 이번 바퀴의 다음 회(다 들었으면 다음 바퀴의 첫 회).
      *  assign이면 오늘 회로 정해 저장한다 (바퀴가 끝났으면 다음 바퀴로 넘긴다). 회차가 없으면 -1 */
-    int lessonForToday(List<Integer> all, boolean assign) {
+    int lessonForToday(int course, List<Integer> all, boolean assign) {
         if (all.isEmpty()) return -1;
-        String t = p.getString("lessonToday", "");
+        String t = p.getString(course(course, "Today"), "");
         if (t.startsWith(today() + ":")) {
             try { int n = Integer.parseInt(t.substring(11)); if (all.contains(n)) return n; } catch (NumberFormatException ignored) { }
         }
-        int round = lessonRound();
-        int n = Lessons.next(Lessons.order(all, lessonStars(), round), lessonDone());
+        int round = lessonRound(course);
+        int n = Lessons.next(Lessons.order(all, lessonStars(course), round), lessonDone(course));
         if (n < 0) {
-            n = Lessons.order(all, lessonStars(), round + 1).get(0);
-            if (assign) p.edit().putInt("lessonRound", round + 1).putString("lessonDone", "").apply();
+            n = Lessons.order(all, lessonStars(course), round + 1).get(0);
+            if (assign) p.edit().putInt(course(course, "Round"), round + 1).putString(course(course, "Done"), "").apply();
         }
-        if (assign) p.edit().putString("lessonToday", today() + ":" + n).apply();
+        if (assign) p.edit().putString(course(course, "Today"), today() + ":" + n).apply();
         return n;
     }
 

@@ -35,8 +35,9 @@ final class Chapters {
             Brief.Line l = lines.get(i);
             // 빈 줄(섹션 사이)이나 제품 공부·농업영어로 바뀌는 곳에서 새 토막
             boolean blank = l.text.isEmpty();
-            int kind = l.lesson > 0 ? (l.english ? 2 : 1) : 0;
-            if (i > 0 && (blank || (lesson >= 0 && kind != lesson))) ch++;
+            int kind = Lessons.courseOf(l.lesson);
+            boolean afterBlank = i > 0 && lines.get(i - 1).text.isEmpty(); // 빈 줄에서 이미 끊었다: 두 번 끊어 빈 토막을 만들지 않는다
+            if (i > 0 && (blank || (lesson >= 0 && kind != lesson && !afterBlank))) ch++;
             if (!blank) lesson = kind;
             chapter[i] = ch;
             at[i] = total;
