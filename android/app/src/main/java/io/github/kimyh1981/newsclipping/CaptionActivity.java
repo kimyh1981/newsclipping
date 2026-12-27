@@ -244,7 +244,7 @@ public class CaptionActivity extends Activity {
         if (c.lesson > 0) { // 제품 공부·농업영어: 쓸어서 문단을 빠르게 넘기고, 버튼으로 다음 코너로
             head.setText(c.source + " · " + c.title);
             body.setText(c.text);
-            skip.setText(c.english ? "이 회 마치기 ⏭" : "농업영어로 넘어가기 ⏭");
+            skip.setText("이 회 넘기기 ⏭");
             skip.setVisibility(View.VISIBLE);
             hint.setText(paused ? "멈춤 · 누르면 이어 듣기" : "왼쪽으로 넘기면 다음 문단 · 오른쪽은 이전 문단 · 누르면 멈춤");
             return;

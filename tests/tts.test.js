@@ -140,4 +140,12 @@ test('제품 공부와 농업영어: 영어 줄은 영어 목소리로, 한국�
   assert.ok(a.ids.includes(audioId('What is Sample made of?')));
   const ko = jobs.find((j) => j.id === audioId(brief.lessonIntro(1, b.lessons.product.episodes[0].title)));
   assert.equal(ko.voice, undefined);
+  // 2기(product2)도 녹음하고, 1기 소개는 새 앱용(basicIntro)과 2기를 모르는 예전 앱용(lessonIntro) 둘 다
+  const texts = all.map(([t]) => t);
+  assert.ok(texts.includes('심화 둘째 줄입니다.'));
+  assert.ok(texts.includes(brief.lessonIntro(1, '샘플 심화 1회')));
+  assert.ok(texts.includes(brief.lessonIntro(1, '샘플 제품 1회')) && texts.includes(brief.basicIntro(1, '샘플 제품 1회')));
+  // 2기가 아직 없으면 지금과 똑같이 녹음한다
+  const { product2, ...old } = b.lessons;
+  assert.ok(!wanted({ ...b, lessons: old }).some(([t]) => t === brief.basicIntro(1, '샘플 제품 1회')));
 });

@@ -39,6 +39,8 @@
   const noNews = (date, evening) => `${evening ? '안녕하세요' : '좋은 아침입니다'}. ${date}입니다. 오늘은 뉴스를 가져오지 못했습니다. 안전 운전하세요.`;
   // 뉴스 뒤 제품 공부 한 회의 첫 줄 (Brief.lessonIntro와 같은 문장)
   const lessonIntro = (n, title) => `이어서 바이오플랜 제품 공부 시간입니다. 오늘은 ${n}회, ${sentence(title)}`;
+  // 2기가 나온 뒤, 앱 설정에서 켜서 듣는 1기의 첫 줄 (Brief.basicIntro와 같은 문장)
+  const basicIntro = (n, title) => `이어서 제품 공부 1기 기초 ${n}회, ${sentence(title)}`;
   const closing = (date, evening) => (evening
     ? `지금까지 ${date} 저녁 뉴스였습니다. 오늘 하루도 수고 많으셨습니다. 안전 운전하세요.`
     : `지금까지 ${date} 아침 뉴스였습니다. 오늘도 안전 운전하시고, 좋은 하루 보내세요.`);
@@ -153,5 +155,5 @@
     return ['open', ...ids, 'close'].join(' ');
   }
 
-  return { koreanDate, sentence, lessonIntro, buildScript, defaults, ordered, select, script, piece, iosCode, opening, intro, closing, noNews, EMPTY, STALE };
+  return { koreanDate, sentence, lessonIntro, basicIntro, buildScript, defaults, ordered, select, script, piece, iosCode, opening, intro, closing, noNews, EMPTY, STALE };
 });
