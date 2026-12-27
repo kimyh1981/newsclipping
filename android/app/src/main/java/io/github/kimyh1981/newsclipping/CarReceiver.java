@@ -25,14 +25,19 @@ public class CarReceiver extends BroadcastReceiver {
             return;
         }
         if (!BluetoothDevice.ACTION_ACL_CONNECTED.equals(intent.getAction())) return;
-        Calendar now = Calendar.getInstance();
-        int minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
-        if (!prefs.enabled() || Rules.autoPlay(now.get(Calendar.DAY_OF_WEEK), minute, prefs.start(), prefs.end(), prefs.weekdaysOnly(),
-                prefs.eveningOn(), prefs.playedToday(), prefs.playedEveningToday()) == Rules.NONE) {
+        if (!autoNow(prefs)) {
             Log.i(TAG, "연결됨, 재생 조건 아님");
             return;
         }
         NewsService.start(context, false);
+    }
+
+    /** 지금이 자동으로 읽을 때인가: 자동 재생 켬 + 평일·시간대 + 판(아침·퇴근길)마다 하루 한 번. 차 블루투스 연결과 오토의 '재생' 신호(CarMedia)가 같이 쓴다 */
+    static boolean autoNow(Prefs prefs) {
+        Calendar now = Calendar.getInstance();
+        int minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        return prefs.enabled() && Rules.autoPlay(now.get(Calendar.DAY_OF_WEEK), minute, prefs.start(), prefs.end(), prefs.weekdaysOnly(),
+                prefs.eveningOn(), prefs.playedToday(), prefs.playedEveningToday()) != Rules.NONE;
     }
 
     private static boolean isCar(BluetoothDevice device, Prefs prefs) {
