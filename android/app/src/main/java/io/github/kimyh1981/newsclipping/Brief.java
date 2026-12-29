@@ -189,6 +189,16 @@ final class Brief {
         final String date, title;
         final List<String[]> segments = new ArrayList<>();
         Report(String date, String title) { this.date = date; this.title = title; }
+
+        /** 카톡으로 보낼 글: 꼭지 이름과 글 (맺음말은 뺀다). inside가 아니면 회사 이야기가 든 꼭지를 뺀다 (사내용, 2026-12-30) */
+        String shareText(boolean inside) {
+            StringBuilder sb = new StringBuilder("[" + title + "] " + date);
+            for (String[] s : segments) {
+                if (s[0].equals("맺음") || (!inside && (s[0] + s[1]).contains("바이오플랜"))) continue;
+                sb.append("\n\n■ ").append(s[0]).append('\n').append(s[1].trim());
+            }
+            return sb.toString();
+        }
     }
 
     static final String REPORT_SECTION = "fert-report";

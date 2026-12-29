@@ -137,6 +137,16 @@ public class LessonsTest {
         }
     }
 
+    // 주간 브리핑 카톡 공유: 맺음말은 빼고, 사내용이 아니면 회사 이야기가 든 꼭지도 뺀다 (2026-12-30)
+    @Test public void weeklyReportShareTextLeavesOutCompanyPartUnlessInside() {
+        Brief.Report r = new Brief.Report("2026-12-28", "세계 비료시장 주간 브리핑");
+        r.segments.add(new String[] {"가격판", "요소는 내렸습니다. "});
+        r.segments.add(new String[] {"바이오플랜에 주는 의미", "첫째, 제안할 만합니다."});
+        r.segments.add(new String[] {"맺음", "이상, 브리핑이었습니다."});
+        assertEquals("[세계 비료시장 주간 브리핑] 2026-12-28\n\n■ 가격판\n요소는 내렸습니다.", r.shareText(false));
+        assertEquals("[세계 비료시장 주간 브리핑] 2026-12-28\n\n■ 가격판\n요소는 내렸습니다.\n\n■ 바이오플랜에 주는 의미\n첫째, 제안할 만합니다.", r.shareText(true));
+    }
+
     // 잠긴 제품 공부: 서버(tools/lessons-crypt.js)가 잠근 시험 원고를 같은 방식으로 푼다
     @Test public void lockedLessonsOpenOnlyWithCompanyCode() throws Exception {
         JSONObject j = new JSONObject(read("tests/fixtures/briefing.json"));

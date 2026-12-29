@@ -224,7 +224,9 @@ public class CaptionActivity extends Activity {
 
     private void show() {
         skip.setVisibility(View.GONE);
-        links.setVisibility(NewsService.isRunning() && !NewsService.currentLink().isEmpty() ? View.VISIBLE : View.GONE);
+        boolean linked = !NewsService.currentLink().isEmpty();
+        origin.setVisibility(linked ? View.VISIBLE : View.GONE); // 비료시장 브리핑은 원문이 없고 카톡 공유만 있다
+        links.setVisibility(NewsService.isRunning() && (linked || NewsService.currentReport() != null) ? View.VISIBLE : View.GONE);
         if (!NewsService.isRunning()) {
             if (seen) { finish(); return; }
             head.setText("뉴스클리핑");
@@ -300,17 +302,13 @@ public class CaptionActivity extends Activity {
         @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
-    /** 지금 기사의 제목과 원문 주소를 카카오톡으로: 카카오톡이 대화 상대 고르는 화면을 바로 띄운다. 카카오톡이 없으면 보통 공유 창 */
+    /** 지금 기사의 제목과 원문 주소를 카카오톡으로. 비료시장 브리핑을 읽는 중이면 브리핑 글 */
     private void shareKakao() {
+        Brief.Report report = NewsService.currentReport();
+        if (report != null) { Kakao.report(this, report); return; }
         String link = NewsService.currentLink();
         if (link.isEmpty()) return;
         String title = NewsService.currentTitle();
-        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, (title.isEmpty() ? "" : title + "\n") + link);
-        try {
-            startActivity(new Intent(send).setPackage("com.kakao.talk"));
-        } catch (android.content.ActivityNotFoundException e) {
-            startActivity(Intent.createChooser(send, "공유"));
-        }
+        Kakao.send(this, (title.isEmpty() ? "" : title + "\n") + link);
     }
 }
