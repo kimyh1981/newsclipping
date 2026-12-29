@@ -85,8 +85,8 @@ public class MainActivity extends Activity {
     private boolean updating;
     /** '이 출처 허용'을 켜러 설정에 갔다 오면 업데이트를 이어서 한다 */
     private boolean resumeInstall;
-    /** 받기 전 보안 안내를 이번에 이미 보여 줬다 (보안 설정에 다녀와 띠를 다시 누르면 바로 받는다) */
-    private boolean securityWarned;
+    /** 보안 설정을 열어 주었다: 돌아오면 업데이트를 잇는다 / 이번 업데이트는 보안 설정을 확인했다 */
+    private boolean resumeSecurity, securityOk;
     private long updateChecked;
 
     // 아이폰 설정 앱의 색 (밝은 화면 / 어두운 화면)
@@ -339,7 +339,11 @@ public class MainActivity extends Activity {
         refresh();
         checkUpdate();
         loadLogos();
-        if (resumeInstall && Updater.canInstall(this)) {
+        if (resumeSecurity) { // 보안 설정을 보고 돌아왔다: 이어서 업데이트
+            resumeSecurity = false;
+            securityOk = true;
+            installUpdate();
+        } else if (resumeInstall && Updater.canInstall(this)) {
             resumeInstall = false;
             installUpdate();
         }
@@ -376,8 +380,8 @@ public class MainActivity extends Activity {
                     .setMessage("1. 아래 '보안 설정 열기'를 누릅니다.\n"
                             + "2. 갤럭시는 '자동 차단'을 끕니다 (설정 › 보안 및 개인정보 보호 › 자동 차단).\n"
                             + "3. 'Play 프로텍트' 경고가 뜨면 '세부정보 더보기' › '무시하고 설치'를 누릅니다.\n"
-                            + "4. 앱으로 돌아와 초록색 업데이트 띠를 다시 누릅니다.")
-                    .setPositiveButton("보안 설정 열기", (d, w) -> openSettings(Settings.ACTION_SECURITY_SETTINGS))
+                            + "4. 앱으로 돌아오면 설치가 저절로 이어집니다. 받아 둔 파일로 설치해 다시 받지 않습니다.")
+                    .setPositiveButton("보안 설정 열기", (d, w) -> { resumeSecurity = true; openSettings(Settings.ACTION_SECURITY_SETTINGS); })
                     .setNegativeButton("닫기", null)
                     .show();
         } else if (help == Updater.HELP_REINSTALL) {
@@ -460,6 +464,7 @@ public class MainActivity extends Activity {
         updateChecked = System.currentTimeMillis();
         new Thread(() -> {
             Updater.Release r = Updater.newer();
+            if (r == null) Updater.clean(getCacheDir(), 0); // 업데이트를 마쳤으면 받아 둔 파일은 필요 없다
             runOnUiThread(() -> {
                 update = r;
                 if (r == null) { updateBar.setVisibility(View.GONE); return; }
@@ -471,6 +476,21 @@ public class MainActivity extends Activity {
 
     private void installUpdate() {
         if (update == null || updating) return;
+        // 받기 전에 늘 보안 설정부터 (주인 2026-12-30): '자동 차단'이 켜졌는지 앱은 알 수 없어, 받고 막히고 또 받는 일이 버전마다 되풀이됐다
+        if (!securityOk) {
+            new Sheet(this)
+                    .setTitle("새 버전 " + update.name + " 업데이트")
+                    .setMessage("보안 설정을 먼저 열어 설치가 막히지 않게 합니다.\n\n"
+                            + "1. 아래 '보안 설정 열고 업데이트'를 누릅니다.\n"
+                            + "2. 갤럭시는 '자동 차단'을 끕니다 (설정 › 보안 및 개인정보 보호 › 자동 차단).\n"
+                            + "3. 뒤로 가기로 앱에 돌아오면 업데이트가 저절로 이어집니다.\n\n"
+                            + "설치 중 'Play 프로텍트' 경고가 뜨면 '세부정보 더보기' › '무시하고 설치'를 누릅니다. 업데이트가 끝나면 '자동 차단'은 다시 켜 두세요.")
+                    .setPositiveButton("보안 설정 열고 업데이트", (d, w) -> { resumeSecurity = true; openSettings(Settings.ACTION_SECURITY_SETTINGS); })
+                    .setNeutralButton("이미 껐음 · 바로 업데이트", (d, w) -> { securityOk = true; installUpdate(); })
+                    .setNegativeButton("나중에", null)
+                    .show();
+            return;
+        }
         if (!Updater.canInstall(this)) {
             new Sheet(this)
                     .setTitle("설치 허용이 한 번 필요합니다")
@@ -485,27 +505,13 @@ public class MainActivity extends Activity {
                     .show();
             return;
         }
-        // 이 버전에서 보안 설정(자동 차단·Play 프로텍트)에 한 번 막혔으면 받기 전에 안내부터 (주인 2026-11-24)
-        if (!securityWarned && Updater.warnFirst(prefs.installBlockedAt(), BuildConfig.VERSION_NAME)) {
-            new Sheet(this)
-                    .setTitle("받기 전에 보안 설정을 확인해 주세요")
-                    .setMessage("지난번 업데이트를 휴대폰 보안 설정이 막았습니다.\n\n"
-                            + "1. 아래 '보안 설정 열기'를 누릅니다.\n"
-                            + "2. 갤럭시는 '자동 차단'을 끕니다 (설정 › 보안 및 개인정보 보호 › 자동 차단).\n"
-                            + "3. 앱으로 돌아와 초록색 업데이트 띠를 다시 누릅니다.\n\n"
-                            + "이미 껐으면 '계속 받기'를 누르세요. 'Play 프로텍트' 경고가 뜨면 '세부정보 더보기' › '무시하고 설치'를 누릅니다.")
-                    .setPositiveButton("보안 설정 열기", (d, w) -> { securityWarned = true; openSettings(Settings.ACTION_SECURITY_SETTINGS); })
-                    .setNeutralButton("계속 받기", (d, w) -> { securityWarned = true; installUpdate(); })
-                    .setNegativeButton("나중에", null)
-                    .show();
-            return;
-        }
         updating = true;
+        securityOk = false; // 다음 업데이트 때는 다시 보안 설정부터
         Updater.Release r = update;
         updateBar.setText("새 버전 받는 중…");
         new Thread(() -> {
             try {
-                Updater.download(this, r, pct -> runOnUiThread(() -> updateBar.setText(pct < 0 ? "새 버전 받는 중…" : "새 버전 받는 중 " + pct + "%")));
+                Updater.install(this, r, pct -> runOnUiThread(() -> updateBar.setText(pct < 0 ? "새 버전 받는 중…" : "새 버전 받는 중 " + pct + "%")));
                 runOnUiThread(() -> { updating = false; updateBar.setText("설치 화면에서 '업데이트'를 눌러 주세요"); });
             } catch (Exception e) {
                 runOnUiThread(() -> {
@@ -1419,9 +1425,9 @@ public class MainActivity extends Activity {
 
     private void showReport(Brief.Report r, Runnable back) {
         new Sheet(this).setMessage(r.shareText(true))
-                .setPositiveButton("카톡 공유", (d, w) -> Kakao.report(this, r))
-                .setNeutralButton("목록으로", (d, w) -> back.run())
-                .setNegativeButton("닫기", null)
+                .setPositiveButton("▶ 읽어 주기", (d, w) -> { NewsService.playReport(this, r); showTab(0); }) // 홈에서 멈춤·이전·다음을 누를 수 있게
+                .setNeutralButton("카톡 공유", (d, w) -> Kakao.report(this, r))
+                .setNegativeButton("목록으로", (d, w) -> back.run())
                 .show();
     }
 

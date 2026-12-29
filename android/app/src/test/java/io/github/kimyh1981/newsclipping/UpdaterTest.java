@@ -58,11 +58,17 @@ public class UpdaterTest {
         assertEquals(Updater.HELP_OTHER, Updater.helpFor(android.content.pm.PackageInstaller.STATUS_FAILURE_STORAGE));
     }
 
-    // 보안 설정에 한 번 막힌 폰은 다음 업데이트를 받기 전에 안내부터 (주인 2026-11-24). 업데이트에 성공해 버전이 바뀌면 다시 묻지 않는다
-    @Test public void warnsBeforeDownloadOnlyAfterABlockOnThisVersion() {
-        assertFalse(Updater.warnFirst("", "1.96"));        // 막힌 적 없음
-        assertTrue(Updater.warnFirst("1.96", "1.96"));     // 이 버전에서 막힘 → 받기 전에 안내
-        assertFalse(Updater.warnFirst("1.95", "1.96"));    // 막힌 뒤 업데이트에 성공함
-        assertFalse(Updater.warnFirst(null, "1.96"));
+    // 받아 둔 APK는 지금 받을 빌드 것만 남긴다: 막혀서 다시 설치할 때 또 받지 않고, 옛 파일은 쌓이지 않는다 (2026-12-30)
+    @Test public void keepsOnlyTheApkBeingInstalled() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("apk").toFile();
+        java.io.File old = Updater.saved(dir, 219), now = Updater.saved(dir, 220), part = new java.io.File(now.getPath() + ".part"), other = new java.io.File(dir, "logos2");
+        for (java.io.File f : new java.io.File[] {old, now, part, other}) assertTrue(f.createNewFile());
+        Updater.clean(dir, 220);
+        assertTrue(now.exists());
+        assertFalse(old.exists());
+        assertFalse(part.exists()); // 받다 만 것
+        Updater.clean(dir, 0);
+        assertFalse(now.exists());
+        assertTrue(other.exists()); // 다른 캐시는 건드리지 않는다
     }
 }
