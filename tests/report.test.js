@@ -25,6 +25,21 @@ test('잠근 원고는 사내 코드로만 풀리고, 근거 표(facts)는 올�
   assert.ok(!JSON.stringify(sealed).includes('요소'), '원문이 드러나면 안 된다');
 });
 
+test('지난 브리핑 모음: 새것부터, 같은 날짜는 바꾸고, 근거 표는 빼고, 사내 코드로만 풀린다', () => {
+  const doc = (date, text) => ({ title: '세계 비료시장 주간 브리핑', date, segments: [{ name: '가격판', text }], facts: ['내부 메모'] });
+  let all = report.mergeArchive([], [doc('2026-11-30', '둘째'), doc('2026-11-23', '첫째')]);
+  all = report.mergeArchive(all, [doc('2026-12-07', '셋째'), doc('2026-11-30', '둘째 고침')]);
+  assert.deepEqual(all.map((r) => r.date + r.segments[0].text), ['2026-12-07셋째', '2026-11-30둘째 고침', '2026-11-23첫째']);
+  assert.ok(!('facts' in all[0]));
+  assert.throws(() => report.mergeArchive([], [{ date: '2026-11-30', segments: [] }]));
+  const sealed = report.sealArchive(all, 'test-code');
+  assert.deepEqual([sealed.count, sealed.latest], [3, '2026-12-07']);
+  assert.deepEqual(lock.open(sealed.box, 'test-code').reports, all);
+  assert.ok(!JSON.stringify(sealed).includes('셋째'));
+  // 앱(LessonsTest)이 같은 파일을 푼다
+  assert.deepEqual(lock.open(require('./fixtures/reports-enc.json').box, 'test-code').reports.map((r) => r.date), ['2026-11-30', '2026-11-23']);
+});
+
 test('받기: 이번 주 것만 돌려주고, 없거나 오래되면 기록만 남긴다', async () => {
   const log = [];
   const ok = await report.fetchReport(async () => JSON.stringify(fixture), at('2026-11-23T05:00:00+09:00'), log);
