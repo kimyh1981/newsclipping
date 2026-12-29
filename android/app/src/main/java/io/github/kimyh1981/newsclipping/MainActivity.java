@@ -219,6 +219,7 @@ public class MainActivity extends Activity {
         LinearLayout newsPage = page("뉴스 설정");
         LinearLayout today = section(newsPage, "오늘 뉴스", null);
         row(today, "오늘 기사 목록 (웹)", v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "?app"))), true).setText("");
+        if (BuildConfig.LESSONS) row(today, "비료시장 주간 브리핑 · 카톡 공유", v -> withBrief(this::showReport), true).setText("");
         sourcesVal = row(today, "들을 언론사", v -> withBrief(this::showSources), true);
         orderVal = row(today, "섹션 순서", v -> withBrief(this::showOrder), true);
         customVal = row(today, "언론사 직접 넣기 (주소)", v -> withBrief(this::showCustom), true);
@@ -1365,6 +1366,19 @@ public class MainActivity extends Activity {
         if (lessonVal == null) return;
         int course = prefs.mainCourse(), round = prefs.lessonRound(course);
         lessonVal.setText(!prefs.studyOn() ? "끔" : (round > 1 ? round + "바퀴 · " : "") + prefs.lessonDone(course).size() + "회 완료");
+    }
+
+    /** 이번 주 비료시장 브리핑을 글로 보고 카톡으로 보낸다: 차에서는 한 주에 한 번만 읽으므로 언제든 여기서 (주인 요청 2026-12-30) */
+    private void showReport(Brief b) {
+        if (b.report == null) {
+            if (b.lessonsLocked) askLessonCode("주간 브리핑도 사내 코드로 열립니다.", false);
+            else new Sheet(this).setMessage("이번 주 브리핑이 아직 없습니다. 월요일 아침 원고부터 들어옵니다.").setPositiveButton("확인", null).show();
+            return;
+        }
+        new Sheet(this).setMessage(b.report.shareText(true))
+                .setPositiveButton("카톡 공유", (d, w) -> Kakao.report(this, b.report))
+                .setNegativeButton("닫기", null)
+                .show();
     }
 
     /** 공부 진도: 스위치 세 개와, 날마다 듣는 과정·켠 과정의 회차 목록. 1기와 농업영어는 켜야 목록에 나온다 (주인 결정 2026-12-26) */

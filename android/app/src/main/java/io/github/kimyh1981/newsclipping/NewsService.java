@@ -501,6 +501,7 @@ public class NewsService extends Service {
             if (BuildConfig.LESSONS && !evening && brief.report != null && !prefs.reportHeard(brief.report.date)) {
                 Brief.addReport(picked, brief.report);
                 reportDate = brief.report.date;
+                report = brief.report;
             }
             script = brief.linesOf(picked, Brief.koreanDate(now), evening);
             // 평일 아침이면 뉴스 뒤에 제품 공부 한 회 (주말·공휴일은 진도를 넘기지 않는다. 오후 원고에는 붙이지 않는다, 주인 요청 2026-10-14)
@@ -1058,6 +1059,8 @@ public class NewsService extends Service {
 
     /** 이번 원고에 넣은 비료시장 브리핑의 날짜 (없으면 "") */
     private String reportDate = "";
+    /** 이번 원고에 넣은 비료시장 브리핑 (자막 화면의 카톡 공유용, 없으면 null) */
+    private volatile Brief.Report report;
 
     /** 이 차례가 비료시장 브리핑 줄인가 (1.2배 빠르게 읽는다, 주인 요청 2026-11-20) */
     private boolean reportStep(Step s) {
@@ -1088,6 +1091,17 @@ public class NewsService extends Service {
         while (i > 0 && s.lines.get(i).item == null) i--;
         Brief.Item it = s.lines.get(i).item;
         return it == null ? "" : it.title;
+    }
+
+    /** 지금 비료시장 브리핑을 읽는 중이면 그 브리핑, 아니면 null (카톡 공유용) */
+    static Brief.Report currentReport() {
+        NewsService s = running;
+        if (s == null || s.report == null || s.current >= s.lines.size()) return null;
+        int i = s.current;
+        if (s.lines.get(i).lesson > 0) return null;
+        while (i > 0 && s.lines.get(i).item == null) i--;
+        Brief.Item it = s.lines.get(i).item;
+        return it != null && it.group.startsWith("rep-") ? s.report : null;
     }
 
     static String currentLink() {
