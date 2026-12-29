@@ -87,6 +87,8 @@ public class MainActivity extends Activity {
     private boolean resumeInstall;
     /** 보안 설정을 열어 주었다: 돌아오면 업데이트를 잇는다 / 이번 업데이트는 보안 설정을 확인했다 */
     private boolean resumeSecurity, securityOk;
+    /** 앱 화면이 앞에 떠 있다 */
+    private boolean front;
     private long updateChecked;
 
     // 아이폰 설정 앱의 색 (밝은 화면 / 어두운 화면)
@@ -312,6 +314,7 @@ public class MainActivity extends Activity {
         } else {
             setContentView(root);
         }
+        if (b != null) resumeSecurity = b.getBoolean("resumeSecurity");
         showTab(b == null ? getIntent().getIntExtra("tab", 0) : b.getInt("tab", 0));
     }
 
@@ -339,10 +342,9 @@ public class MainActivity extends Activity {
         refresh();
         checkUpdate();
         loadLogos();
-        if (resumeSecurity) { // 보안 설정을 보고 돌아왔다: 이어서 업데이트
-            resumeSecurity = false;
-            securityOk = true;
-            installUpdate();
+        front = true;
+        if (resumeSecurity) { // 보안 설정을 보고 돌아왔다
+            continueUpdate();
         } else if (resumeInstall && Updater.canInstall(this)) {
             resumeInstall = false;
             installUpdate();
@@ -467,28 +469,30 @@ public class MainActivity extends Activity {
             if (r == null) Updater.clean(getCacheDir(), 0); // 업데이트를 마쳤으면 받아 둔 파일은 필요 없다
             runOnUiThread(() -> {
                 update = r;
-                if (r == null) { updateBar.setVisibility(View.GONE); return; }
+                if (r == null) { resumeSecurity = false; updateBar.setVisibility(View.GONE); return; }
                 updateBar.setText("새 버전 " + r.name + "이 있습니다 · 눌러서 업데이트");
                 updateBar.setVisibility(View.VISIBLE);
+                continueUpdate();
             });
         }, "news-update").start();
+    }
+
+    /** 보안 설정에 다녀왔으면 이어서 업데이트. 그새 화면이 새로 만들어져 새 버전을 아직 모르면, 확인이 끝날 때(checkUpdate) 다시 불린다 */
+    private void continueUpdate() {
+        if (!resumeSecurity || !front || update == null) return;
+        resumeSecurity = false;
+        securityOk = true;
+        installUpdate();
     }
 
     private void installUpdate() {
         if (update == null || updating) return;
         // 받기 전에 늘 보안 설정부터 (주인 2026-12-30): '자동 차단'이 켜졌는지 앱은 알 수 없어, 받고 막히고 또 받는 일이 버전마다 되풀이됐다
+        // 안내 창 없이 바로 보안 설정으로 가고, 바꿨든 안 바꿨든 돌아오면 이어서 받아 설치한다
         if (!securityOk) {
-            new Sheet(this)
-                    .setTitle("새 버전 " + update.name + " 업데이트")
-                    .setMessage("보안 설정을 먼저 열어 설치가 막히지 않게 합니다.\n\n"
-                            + "1. 아래 '보안 설정 열고 업데이트'를 누릅니다.\n"
-                            + "2. 갤럭시는 '자동 차단'을 끕니다 (설정 › 보안 및 개인정보 보호 › 자동 차단).\n"
-                            + "3. 뒤로 가기로 앱에 돌아오면 업데이트가 저절로 이어집니다.\n\n"
-                            + "설치 중 'Play 프로텍트' 경고가 뜨면 '세부정보 더보기' › '무시하고 설치'를 누릅니다. 업데이트가 끝나면 '자동 차단'은 다시 켜 두세요.")
-                    .setPositiveButton("보안 설정 열고 업데이트", (d, w) -> { resumeSecurity = true; openSettings(Settings.ACTION_SECURITY_SETTINGS); })
-                    .setNeutralButton("이미 껐음 · 바로 업데이트", (d, w) -> { securityOk = true; installUpdate(); })
-                    .setNegativeButton("나중에", null)
-                    .show();
+            resumeSecurity = true;
+            android.widget.Toast.makeText(this, "'자동 차단'이 켜져 있으면 끄고 돌아오세요. 이어서 설치합니다.", android.widget.Toast.LENGTH_LONG).show();
+            openSettings(Settings.ACTION_SECURITY_SETTINGS);
             return;
         }
         if (!Updater.canInstall(this)) {
@@ -526,6 +530,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         NewsService.onStateChange = null;
+        front = false;
         super.onPause();
     }
 
@@ -847,6 +852,7 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt("tab", tab);
+        out.putBoolean("resumeSecurity", resumeSecurity); // 설정에 가 있는 동안 앱이 정리돼도 돌아오면 이어지게
     }
 
     /** 아래 탭 막대의 그림: 0 뉴스클리핑(가로 신문), 1 자막실행(말풍선), 2 제품공부(책), 3 뉴스설정(조절 막대), 4 설정(톱니) */
