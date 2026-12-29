@@ -5,6 +5,7 @@
  * 꼴: { date: 'YYYY-MM-DD'(월요일), box: lessons-crypt의 잠긴 꼴 } — 원고 내용은 잠겨 있고 날짜만 보인다.
  *
  * 올리기 (주인 PC): node tools/report.js upload <원고 json> --code-file _keys/lesson-code.txt
+ *   이번 주 원고와 함께 지난 브리핑 모음(reports.enc.json)에도 더한다. 모음은 앱이 이 가지에서 바로 읽는다.
  *   원고 json 꼴: { title, date, segments: [{ name, text }], facts?: [...] } (facts는 올리지 않는다)
  */
 const { execFileSync } = require('child_process');
@@ -15,6 +16,7 @@ const lock = require('./lessons-crypt.js');
 const REPO = 'kimyh1981/newsclipping';
 const BRANCH = 'fert-report';
 const FILE = 'report.enc.json';
+const ARCHIVE = 'reports.enc.json'; // 지난 브리핑 모음: { count, latest, box }, 풀면 { reports: [새것부터] } (2026-12-30)
 const URL = `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${FILE}`;
 const FRESH_DAYS = 6; // 월요일 원고를 그 주 일요일까지 싣는다 (앱은 한 주에 한 번만 읽는다)
 
@@ -42,36 +44,86 @@ async function fetchReport(get, now, log = []) {
   return null;
 }
 
-/** 원고 json → 올릴 꼴 (잠금). 근거 표(facts)와 메모는 싣지 않는다 */
-function sealReport(doc, code, opts) {
+/** 원고에서 앱에 보일 것만. 근거 표(facts)와 메모는 싣지 않는다 */
+function plainOf(doc) {
   const plain = { title: doc.title, date: doc.date, segments: (doc.segments || []).map((s) => ({ name: s.name, text: s.text })) };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(plain.date || '') || !plain.segments.length) throw new Error('원고에 date와 segments가 있어야 합니다');
+  return plain;
+}
+
+/** 원고 json → 올릴 꼴 (잠금) */
+function sealReport(doc, code, opts) {
+  const plain = plainOf(doc);
   return { date: plain.date, box: lock.seal(plain, code, opts) };
+}
+
+/** 지난 브리핑 모음에 한 편을 넣는다: 같은 날짜면 바꾸고, 새것부터 늘어놓는다 */
+function mergeArchive(reports, docs) {
+  const by = new Map(reports.map((r) => [r.date, r]));
+  for (const d of docs) by.set(d.date, plainOf(d));
+  return [...by.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function sealArchive(reports, code, opts) {
+  return { count: reports.length, latest: reports[0].date, box: lock.seal({ reports }, code, opts) };
+}
+
+// 내용은 표준 입력으로 넘긴다: 윈도우 명령줄은 3만 2천 자까지라 모음이 들어가지 않는다
+const gh = (args, input) => execFileSync('gh', args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+
+/** 가지에 있는 파일 글. 파일이 없을 때만 null (다른 오류는 그대로 던진다: 못 읽었다고 모음을 새로 만들면 지난 것이 사라진다) */
+function readFile(file) {
+  try { return gh(['api', '-H', 'Accept: application/vnd.github.raw', `repos/${REPO}/contents/${file}?ref=${BRANCH}`]); } catch (err) {
+    if (/HTTP 404/.test(String(err.stderr))) return null;
+    throw err;
+  }
+}
+
+function putFile(file, obj, message) {
+  let sha;
+  try { sha = gh(['api', `repos/${REPO}/contents/${file}?ref=${BRANCH}`, '--jq', '.sha']); } catch (err) {
+    if (!/HTTP 404/.test(String(err.stderr))) throw err; // 404 = 처음 올림
+  }
+  const body = { message, content: Buffer.from(JSON.stringify(obj) + '\n').toString('base64'), branch: BRANCH, ...(sha ? { sha } : {}) };
+  gh(['api', '-X', 'PUT', `repos/${REPO}/contents/${file}`, '--input', '-'], JSON.stringify(body));
 }
 
 /** gh(깃허브 명령줄)로 fert-report 가지에 올린다. 가지가 없으면 main에서 만든다 */
 function upload(sealed) {
-  const gh = (args) => execFileSync('gh', args, { encoding: 'utf8' }).trim();
   try { gh(['api', `repos/${REPO}/git/ref/heads/${BRANCH}`]); } catch {
     const sha = gh(['api', `repos/${REPO}/git/ref/heads/main`, '--jq', '.object.sha']);
     gh(['api', '-X', 'POST', `repos/${REPO}/git/refs`, '-f', `ref=refs/heads/${BRANCH}`, '-f', `sha=${sha}`]);
   }
-  let sha = '';
-  try { sha = gh(['api', `repos/${REPO}/contents/${FILE}?ref=${BRANCH}`, '--jq', '.sha']); } catch { /* 처음 올림 */ }
-  const args = ['api', '-X', 'PUT', `repos/${REPO}/contents/${FILE}`, '-f', `message=비료시장 주간 브리핑 ${sealed.date}분 (잠금)`,
-    '-f', `content=${Buffer.from(JSON.stringify(sealed) + '\n').toString('base64')}`, '-f', `branch=${BRANCH}`];
-  if (sha) args.push('-f', `sha=${sha}`);
-  gh(args);
+  putFile(FILE, sealed, `비료시장 주간 브리핑 ${sealed.date}분 (잠금)`);
   return `${BRANCH}/${FILE} (${sealed.date})`;
 }
 
-if (require.main === module) {
-  const [cmd, file, ...rest] = process.argv.slice(2);
-  if (cmd !== 'upload' || !file) { console.log('사용: node tools/report.js upload <원고 json> --code-file _keys/lesson-code.txt'); process.exit(1); }
-  const i = rest.indexOf('--code-file');
-  const code = i >= 0 ? fs.readFileSync(path.resolve(rest[i + 1]), 'utf8').trim() : (process.env.LESSON_CODE || '').trim();
-  const sealed = sealReport(JSON.parse(fs.readFileSync(path.resolve(file), 'utf8')), code);
-  console.log('올림:', upload(sealed));
+/** 지난 브리핑 모음에 더해 올린다 (앱 '비료시장 주간 브리핑 모음'이 읽는다) */
+function uploadArchive(docs, code) {
+  const old = readFile(ARCHIVE);
+  let reports = [];
+  if (old) {
+    try { reports = lock.open(JSON.parse(old).box, code).reports; } catch {
+      throw new Error(`${ARCHIVE}이 이 사내 코드로 풀리지 않습니다. 코드를 바꿨으면 가지의 ${ARCHIVE}을 지우고 archive 명령에 지난 원고를 모두 넣어 다시 만드세요`);
+    }
+  }
+  const merged = mergeArchive(reports, docs);
+  putFile(ARCHIVE, sealArchive(merged, code), `비료시장 주간 브리핑 모음 ${merged.length}편 (잠금)`);
+  return `${BRANCH}/${ARCHIVE} (${merged.length}편, ${merged[merged.length - 1].date}~${merged[0].date})`;
 }
 
-module.exports = { URL, fresh, fetchReport, sealReport, seoulDate };
+if (require.main === module) {
+  const [cmd, ...rest] = process.argv.slice(2);
+  const i = rest.indexOf('--code-file');
+  const files = i >= 0 ? rest.filter((_, k) => k !== i && k !== i + 1) : rest;
+  if (!['upload', 'archive'].includes(cmd) || !files.length || (cmd === 'upload' && files.length > 1)) {
+    console.log('사용: node tools/report.js upload <원고 json> --code-file _keys/lesson-code.txt\n      node tools/report.js archive <원고 json…> --code-file _keys/lesson-code.txt   (모음에만 더하기)');
+    process.exit(1);
+  }
+  const code = i >= 0 ? fs.readFileSync(path.resolve(rest[i + 1]), 'utf8').trim() : (process.env.LESSON_CODE || '').trim();
+  const docs = files.map((f) => JSON.parse(fs.readFileSync(path.resolve(f), 'utf8')));
+  if (cmd === 'upload') console.log('올림:', upload(sealReport(docs[0], code)));
+  console.log('모음:', uploadArchive(docs, code));
+}
+
+module.exports = { URL, fresh, fetchReport, sealReport, seoulDate, mergeArchive, sealArchive };

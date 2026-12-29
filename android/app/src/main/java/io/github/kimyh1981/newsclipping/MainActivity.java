@@ -219,7 +219,7 @@ public class MainActivity extends Activity {
         LinearLayout newsPage = page("뉴스 설정");
         LinearLayout today = section(newsPage, "오늘 뉴스", null);
         row(today, "오늘 기사 목록 (웹)", v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "?app"))), true).setText("");
-        if (BuildConfig.LESSONS) row(today, "비료시장 주간 브리핑 · 카톡 공유", v -> withBrief(this::showReport), true).setText("");
+        if (BuildConfig.LESSONS) row(today, "비료시장 주간 브리핑 모음", v -> showReports(), true).setText("");
         sourcesVal = row(today, "들을 언론사", v -> withBrief(this::showSources), true);
         orderVal = row(today, "섹션 순서", v -> withBrief(this::showOrder), true);
         customVal = row(today, "언론사 직접 넣기 (주소)", v -> withBrief(this::showCustom), true);
@@ -1368,15 +1368,59 @@ public class MainActivity extends Activity {
         lessonVal.setText(!prefs.studyOn() ? "끔" : (round > 1 ? round + "바퀴 · " : "") + prefs.lessonDone(course).size() + "회 완료");
     }
 
-    /** 이번 주 비료시장 브리핑을 글로 보고 카톡으로 보낸다: 차에서는 한 주에 한 번만 읽으므로 언제든 여기서 (주인 요청 2026-12-30) */
-    private void showReport(Brief b) {
-        if (b.report == null) {
-            if (b.lessonsLocked) askLessonCode("주간 브리핑도 사내 코드로 열립니다.", false);
-            else new Sheet(this).setMessage("이번 주 브리핑이 아직 없습니다. 월요일 아침 원고부터 들어옵니다.").setPositiveButton("확인", null).show();
-            return;
+    private static final String REPORTS = "https://raw.githubusercontent.com/kimyh1981/newsclipping/fert-report/reports.enc.json";
+    private boolean loadingReports;
+
+    /** 비료시장 주간 브리핑 모음: 지난 것까지 날짜별로 보고 카톡으로 보낸다. 차에서는 한 주에 한 번만 읽으므로 언제든 여기서 (주인 요청 2026-12-30) */
+    private void showReports() {
+        if (prefs.lessonCode().isEmpty()) { askLessonCode("주간 브리핑도 사내 코드로 열립니다.", false); return; }
+        if (loadingReports) return;
+        loadingReports = true;
+        android.widget.Toast.makeText(this, "주간 브리핑을 불러오는 중…", android.widget.Toast.LENGTH_SHORT).show();
+        String today = briefJson;
+        new Thread(() -> {
+            List<Brief.Report> all = new ArrayList<>();
+            boolean wrong = false, missed = false;
+            try {
+                String json = NewsService.fetch(REPORTS);
+                try { all = Brief.archive(json); } catch (Exception e) { wrong = true; }
+            } catch (Exception e) { // 모음을 못 받았다: 오늘 원고에 든 이번 주 것이라도
+                missed = true;
+                try { Brief.Report r = today == null ? null : Brief.parse(today).report; if (r != null) all.add(r); } catch (Exception ignored) { }
+            }
+            final List<Brief.Report> got = all;
+            final boolean badCode = wrong, partial = missed;
+            runOnUiThread(() -> {
+                loadingReports = false;
+                if (isFinishing() || isDestroyed()) return;
+                if (badCode) askLessonCode("사내 코드가 맞지 않습니다. 바뀐 코드를 받았으면 새로 넣어 주세요.", false);
+                else if (got.isEmpty()) new Sheet(this).setMessage("주간 브리핑을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.").setPositiveButton("확인", null).show();
+                else listReports(got, partial);
+            });
+        }, "reports").start();
+    }
+
+    /** 달마다 묶은 목록: 그 주의 한 줄과 날짜. 누르면 전체 글 */
+    private void listReports(List<Brief.Report> all, boolean partial) {
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        Sheet[] dlg = new Sheet[1];
+        LinearLayout g = null;
+        for (int i = 0; i < all.size(); i++) {
+            Brief.Report r = all.get(i);
+            if (i == 0 || !r.month().equals(all.get(i - 1).month())) g = group(list, r.month());
+            boolean more = i + 1 < all.size() && r.month().equals(all.get(i + 1).month());
+            lessonRow(g, r.headline(), Lessons.label(r.date), label, more, () -> { dlg[0].dismiss(); showReport(r, () -> listReports(all, partial)); });
         }
-        new Sheet(this).setMessage(b.report.shareText(true))
-                .setPositiveButton("카톡 공유", (d, w) -> Kakao.report(this, b.report))
+        dlg[0] = new Sheet(this).setTitle("비료시장 주간 브리핑")
+                .setMessage(partial ? "지난 브리핑을 불러오지 못해 이번 주 것만 보입니다." : null)
+                .setView(list).setPositiveButton("닫기", null).show();
+    }
+
+    private void showReport(Brief.Report r, Runnable back) {
+        new Sheet(this).setMessage(r.shareText(true))
+                .setPositiveButton("카톡 공유", (d, w) -> Kakao.report(this, r))
+                .setNeutralButton("목록으로", (d, w) -> back.run())
                 .setNegativeButton("닫기", null)
                 .show();
     }

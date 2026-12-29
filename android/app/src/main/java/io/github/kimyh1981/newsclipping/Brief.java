@@ -190,6 +190,29 @@ final class Brief {
         final List<String[]> segments = new ArrayList<>();
         Report(String date, String title) { this.date = date; this.title = title; }
 
+        static Report of(JSONObject plain, String date) throws JSONException {
+            Report r = new Report(plain.optString("date", date), plain.optString("title", "세계 비료시장 주간 브리핑"));
+            JSONArray segs = plain.optJSONArray("segments");
+            for (int i = 0; segs != null && i < segs.length(); i++) {
+                JSONObject s = segs.getJSONObject(i);
+                if (!s.optString("text").trim().isEmpty()) r.segments.add(new String[] {s.optString("name", ""), s.optString("text")});
+            }
+            return r;
+        }
+
+        /** 목록에서 묶는 달: '2026년 12월' */
+        String month() {
+            return date.length() < 7 ? "" : date.substring(0, 4) + "년 " + Integer.parseInt(date.substring(5, 7)) + "월";
+        }
+
+        /** 목록에 보일 한 줄: '오늘의 한 줄' 꼭지, 없으면 첫 꼭지 */
+        String headline() {
+            if (segments.isEmpty()) return title;
+            String t = segments.get(0)[1];
+            for (String[] s : segments) if (s[0].equals("오늘의 한 줄")) t = s[1];
+            return t.trim().replaceFirst("^한 줄로 말씀드리면,\\s*", "");
+        }
+
         /** 카톡으로 보낼 글: 꼭지 이름과 글 (맺음말은 뺀다). inside가 아니면 회사 이야기가 든 꼭지를 뺀다 (사내용, 2026-12-30) */
         String shareText(boolean inside) {
             StringBuilder sb = new StringBuilder("[" + title + "] " + date);
@@ -199,6 +222,14 @@ final class Brief {
             }
             return sb.toString();
         }
+    }
+
+    /** 지난 브리핑 모음(fert-report 가지의 reports.enc.json, tools/report.js가 올림)을 사내 코드로 푼다. 새것부터. 코드가 틀리면 예외 (2026-12-30) */
+    static List<Report> archive(String json) throws Exception {
+        JSONArray all = LessonLock.open(new JSONObject(json).getJSONObject("box"), lessonCode).getJSONArray("reports");
+        List<Report> out = new ArrayList<>();
+        for (int i = 0; i < all.length(); i++) out.add(Report.of(all.getJSONObject(i), ""));
+        return out;
     }
 
     static final String REPORT_SECTION = "fert-report";
@@ -275,13 +306,7 @@ final class Brief {
         JSONObject rep = b.optJSONObject("reportEnc");
         if (rep != null && rep.optJSONObject("box") != null && !lessonCode.trim().isEmpty()) {
             try {
-                JSONObject plain = LessonLock.open(rep.getJSONObject("box"), lessonCode);
-                report = new Report(plain.optString("date", rep.optString("date", "")), plain.optString("title", "세계 비료시장 주간 브리핑"));
-                JSONArray segs = plain.optJSONArray("segments");
-                if (segs != null) for (int i = 0; i < segs.length(); i++) {
-                    JSONObject s = segs.getJSONObject(i);
-                    if (!s.optString("text").trim().isEmpty()) report.segments.add(new String[] {s.optString("name", ""), s.optString("text")});
-                }
+                report = Report.of(LessonLock.open(rep.getJSONObject("box"), lessonCode), rep.optString("date", ""));
             } catch (Exception e) {
                 report = null; // 코드가 틀리거나 다른 꼴: 브리핑만 빼고 나머지는 그대로
             }

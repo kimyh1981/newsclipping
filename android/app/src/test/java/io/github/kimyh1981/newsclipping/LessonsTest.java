@@ -137,6 +137,24 @@ public class LessonsTest {
         }
     }
 
+    // 지난 브리핑 모음: 서버 도구(tools/report.js)가 잠근 것을 같은 코드로 풀어 새것부터 (2026-12-30)
+    @Test public void reportArchiveOpensNewestFirst() throws Exception {
+        String json = read("tests/fixtures/reports-enc.json");
+        try {
+            Brief.lessonCode = "test-code";
+            List<Brief.Report> all = Brief.archive(json);
+            assertEquals(2, all.size());
+            assertEquals("2026-11-30", all.get(0).date);
+            assertEquals("2026년 11월", all.get(0).month());
+            assertEquals("요소가 내렸습니다.", all.get(0).headline()); // 읽는 머리말은 뺀다
+            assertEquals("암모니아가 올랐습니다.", all.get(1).headline()); // '오늘의 한 줄'이 없으면 첫 꼭지
+            Brief.lessonCode = "wrong-code";
+            try { Brief.archive(json); org.junit.Assert.fail(); } catch (Exception expected) { }
+        } finally {
+            Brief.lessonCode = "";
+        }
+    }
+
     // 주간 브리핑 카톡 공유: 맺음말은 빼고, 사내용이 아니면 회사 이야기가 든 꼭지도 뺀다 (2026-12-30)
     @Test public void weeklyReportShareTextLeavesOutCompanyPartUnlessInside() {
         Brief.Report r = new Brief.Report("2026-12-28", "세계 비료시장 주간 브리핑");
