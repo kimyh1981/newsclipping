@@ -147,6 +147,13 @@ public class LessonsTest {
             assertEquals("2026-11-30", all.get(0).date);
             assertEquals("2026년 11월", all.get(0).month());
             assertEquals("요소가 내렸습니다.", all.get(0).headline()); // 읽는 머리말은 뺀다
+            // 한 편만 듣기: 날짜와 제목 다음에 꼭지마다 한 줄, 1.2배로 읽는 브리핑 줄(rep-)이고 서버 녹음은 찾지 않는다
+            List<Brief.Line> lines = all.get(0).lines();
+            assertEquals(3, lines.size());
+            assertEquals("11월 30일 세계 비료시장 주간 브리핑입니다.", lines.get(0).text);
+            assertEquals("한 줄로 말씀드리면, 요소가 내렸습니다.", lines.get(1).text);
+            assertEquals("rep-1", lines.get(2).item.group);
+            for (Brief.Line l : lines) assertTrue(l.local);
             assertEquals("암모니아가 올랐습니다.", all.get(1).headline()); // '오늘의 한 줄'이 없으면 첫 꼭지
             Brief.lessonCode = "wrong-code";
             try { Brief.archive(json); org.junit.Assert.fail(); } catch (Exception expected) { }

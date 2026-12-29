@@ -200,6 +200,25 @@ final class Brief {
             return r;
         }
 
+        /** 꼭지마다 읽을 줄 하나 (폰이 읽는 줄, 원문 링크 없음) */
+        List<Item> items() {
+            List<Item> out = new ArrayList<>();
+            for (int k = 0; k < segments.size(); k++) {
+                String[] s = segments.get(k);
+                out.add(new Item(s[0], s[1], s[0], "rep-" + k, "", "", Collections.<String>emptyList(), true));
+            }
+            return out;
+        }
+
+        /** 이 브리핑만 들을 때의 원고: 날짜와 제목, 그다음 꼭지들 (주인 요청 2026-12-30) */
+        List<Line> lines() {
+            List<Line> out = new ArrayList<>();
+            String day = date.matches("\\d{4}-\\d{2}-\\d{2}") ? Integer.parseInt(date.substring(5, 7)) + "월 " + Integer.parseInt(date.substring(8)) + "일 " : "";
+            out.add(new Line(day + title + "입니다.", null, true));
+            for (Item it : items()) out.add(new Line(sentence(it.spoken), it));
+            return out;
+        }
+
         /** 목록에서 묶는 달: '2026년 12월' */
         String month() {
             return date.length() < 7 ? "" : date.substring(0, 4) + "년 " + Integer.parseInt(date.substring(5, 7)) + "월";
@@ -237,10 +256,7 @@ final class Brief {
     static void addReport(List<Picked> picked, Report r) {
         if (r == null || r.segments.isEmpty()) return;
         Picked p = new Picked(REPORT_SECTION, r.title, false);
-        for (int k = 0; k < r.segments.size(); k++) {
-            String[] s = r.segments.get(k);
-            p.items.add(new Item(s[0], s[1], s[0], "rep-" + k, "", "", Collections.<String>emptyList(), true));
-        }
+        p.items.addAll(r.items());
         picked.add(p);
     }
 

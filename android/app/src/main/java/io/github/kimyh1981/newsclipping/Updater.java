@@ -117,14 +117,6 @@ final class Updater {
         a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
     }
 
-    /**
-     * 다운로드 전에 보안 안내부터 띄울지. 갤럭시 '자동 차단'·Play 프로텍트는 앱이 미리 알 수 없어 설치에서야 막힌다:
-     * 이 버전에서 한 번 막혔으면(blockedAt == 지금 버전) 다음에는 받기 전에 알려 준다. 업데이트에 성공해 버전이 바뀌면 다시 묻지 않는다 (2026-11-24)
-     */
-    static boolean warnFirst(String blockedAt, String current) {
-        return blockedAt != null && !blockedAt.isEmpty() && blockedAt.equals(current);
-    }
-
     /** 설치가 막혔을 때 사람에게 보여 줄 안내 종류 */
     static final int HELP_NONE = 0, HELP_SECURITY = 1, HELP_REINSTALL = 2, HELP_OTHER = 3;
 
@@ -147,31 +139,32 @@ final class Updater {
 
     interface Progress { void at(int percent); }
 
-    /** APK를 받아 설치 세션에 넣고 확정한다. 이어서 시스템 설치 확인 화면이 뜬다 (InstallResult가 띄움). 화면 스레드 밖에서 */
-    static void download(Context c, Release r, Progress progress) throws Exception {
+    /** 받아 둔 APK (캐시 폴더). 다 받은 것만 이 이름이 된다 */
+    static java.io.File saved(java.io.File dir, int code) { return new java.io.File(dir, "update-" + code + ".apk"); }
+
+    /** 받아 둔 APK를 지운다: keep번 빌드만 남긴다 (0 = 모두) */
+    static void clean(java.io.File dir, int keep) {
+        java.io.File[] all = dir.listFiles((d, n) -> n.startsWith("update-"));
+        if (all != null) for (java.io.File f : all) if (!f.getName().equals("update-" + keep + ".apk")) f.delete();
+    }
+
+    /**
+     * APK를 받아 두고 설치 세션에 넣어 확정한다. 이어서 시스템 설치 확인 화면이 뜬다 (InstallResult가 띄움). 화면 스레드 밖에서.
+     * 받은 파일은 남겨 둔다: 보안 설정에 막혀 다시 설치할 때 또 받지 않게 (주인 2026-12-30)
+     */
+    static void install(Context c, Release r, Progress progress) throws Exception {
+        java.io.File apk = saved(c.getCacheDir(), r.code);
+        clean(c.getCacheDir(), r.code);
+        if (!apk.exists()) download(r, apk, progress);
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(c.getPackageName());
         int id = pi.createSession(params);
         try (PackageInstaller.Session s = pi.openSession(id)) {
-            HttpURLConnection conn = (HttpURLConnection) new URL(r.apk).openConnection();
-            conn.setInstanceFollowRedirects(true);
-            conn.setConnectTimeout(15000);
-            conn.setReadTimeout(30000);
-            int total = conn.getContentLength();
-            try (InputStream in = conn.getInputStream(); OutputStream out = s.openWrite("app.apk", 0, total > 0 ? total : -1)) {
+            try (InputStream in = new java.io.FileInputStream(apk); OutputStream out = s.openWrite("app.apk", 0, apk.length())) {
                 byte[] buf = new byte[64 * 1024];
-                long got = 0;
-                int last = -1;
-                for (int n; (n = in.read(buf)) > 0; ) {
-                    out.write(buf, 0, n);
-                    got += n;
-                    int pct = total > 0 ? (int) (got * 100 / total) : -1;
-                    if (pct != last) { last = pct; progress.at(pct); }
-                }
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
                 s.fsync(out);
-            } finally {
-                conn.disconnect();
             }
             Intent done = new Intent(c, InstallResult.class);
             PendingIntent pending = PendingIntent.getBroadcast(c, id, done, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
@@ -179,6 +172,33 @@ final class Updater {
         } catch (Exception e) {
             pi.abandonSession(id);
             throw e;
+        }
+    }
+
+    private static void download(Release r, java.io.File apk, Progress progress) throws Exception {
+        java.io.File part = new java.io.File(apk.getPath() + ".part");
+        HttpURLConnection conn = (HttpURLConnection) new URL(r.apk).openConnection();
+        conn.setInstanceFollowRedirects(true);
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(30000);
+        try {
+            int total = conn.getContentLength();
+            long got = 0;
+            try (InputStream in = conn.getInputStream(); OutputStream out = new java.io.FileOutputStream(part)) {
+                byte[] buf = new byte[64 * 1024];
+                int last = -1;
+                for (int n; (n = in.read(buf)) > 0; ) {
+                    out.write(buf, 0, n);
+                    got += n;
+                    int pct = total > 0 ? (int) (got * 100 / total) : -1;
+                    if (pct != last) { last = pct; progress.at(pct); }
+                }
+            }
+            if (total > 0 && got != total) throw new java.io.IOException("덜 받음 " + got + "/" + total);
+            if (!part.renameTo(apk)) throw new java.io.IOException("파일을 저장하지 못함");
+        } finally {
+            conn.disconnect();
+            part.delete(); // 다 받았으면 이름이 바뀌어 없다
         }
     }
 
@@ -196,7 +216,7 @@ final class Updater {
                 // 앱 화면으로 돌아오면 방법을 팝업으로 알려 준다 (뒤에서 화면을 바로 띄우는 것은 막힐 수 있어 저장해 둔다)
                 Prefs prefs = new Prefs(c);
                 prefs.setInstallError(status, msg == null ? "" : msg);
-                if (helpFor(status) == HELP_SECURITY) prefs.setInstallBlockedAt(BuildConfig.VERSION_NAME); // 다음에는 받기 전에 안내
+                if (helpFor(status) != HELP_SECURITY) clean(c.getCacheDir(), 0); // 보안 설정에 막힌 것만 받아 둔 파일로 다시 설치한다. 다른 까닭이면 새로 받는다
                 try {
                     c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
                 } catch (Exception ignored) { }

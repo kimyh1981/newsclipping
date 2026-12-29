@@ -68,6 +68,7 @@ public class NewsService extends Service {
     static final String EXTRA_FROM = "from";
     /** 제품 공부 한 회만 듣기 (진도 화면에서) */
     static final String EXTRA_LESSON = "lesson";
+    static final String EXTRA_REPORT = "report";
     private static final String TAG = "newsclipping";
     static final String CHANNEL = "news";
     private static final int NOTIFY_ID = 1;
@@ -167,6 +168,9 @@ public class NewsService extends Service {
     private boolean completed;
     /** 진도 화면에서 고른 제품 공부 회 (0이면 보통 브리핑) */
     private int lessonOnly;
+    /** 모음에서 고른 비료시장 브리핑 한 편 (null이면 보통 브리핑). 시작 요청에 싣기엔 길어 여기로 넘긴다 */
+    private Brief.Report reportOnly;
+    private static volatile Brief.Report chosenReport;
 
     /** 자동(차 연결) 또는 수동(앱의 '지금 듣기')으로 읽기 시작. 백그라운드 시작이 막히면 탭해서 듣는 알림을 띄운다. */
     static void start(Context c, boolean manual) {
@@ -200,11 +204,18 @@ public class NewsService extends Service {
 
     /** 공부 한 회(Lessons.key)만 듣는다. 읽는 중이면 끄고 잠시 뒤 시작한다 */
     static void playLesson(Context c, int key) {
+        playOnly(c, new Intent().putExtra(EXTRA_LESSON, key));
+    }
+
+    /** 비료시장 주간 브리핑 한 편만 듣는다 */
+    static void playReport(Context c, Brief.Report r) {
+        chosenReport = r;
+        playOnly(c, new Intent().putExtra(EXTRA_REPORT, true));
+    }
+
+    private static void playOnly(Context c, Intent what) {
         Context app = c.getApplicationContext();
-        Runnable go = () -> {
-            Intent i = new Intent(app, NewsService.class).setAction(ACTION_PLAY).putExtra(EXTRA_MANUAL, true).putExtra(EXTRA_LESSON, key);
-            app.startForegroundService(i);
-        };
+        Runnable go = () -> app.startForegroundService(new Intent(app, NewsService.class).setAction(ACTION_PLAY).putExtra(EXTRA_MANUAL, true).putExtras(what));
         NewsService s = running;
         if (s == null) { go.run(); return; }
         s.main.post(s::finish);
@@ -417,6 +428,7 @@ public class NewsService extends Service {
         autoStart = !manual;
         from = intent == null ? null : intent.getStringExtra(EXTRA_FROM);
         lessonOnly = intent == null ? 0 : intent.getIntExtra(EXTRA_LESSON, 0);
+        reportOnly = intent != null && intent.getBooleanExtra(EXTRA_REPORT, false) ? chosenReport : null;
         new Thread(() -> prepare(manual), "news-fetch").start();
         new Thread(() -> Updater.notifyIfNew(this), "news-update-check").start(); // 새 앱 버전이 있으면 알림 한 번
         return START_NOT_STICKY;
@@ -457,7 +469,7 @@ public class NewsService extends Service {
     private void prepare(boolean manual) {
         if (!manual) sleep(5000); // 차 오디오(A2DP)가 이어질 시간
         Brief brief = null;
-        for (int k = 0; k < 3 && brief == null && !stopped; k++) {
+        for (int k = 0; k < 3 && brief == null && reportOnly == null && !stopped; k++) { // 고른 브리핑은 이미 받아 둔 글이다
             try {
                 brief = Brief.parse(fetch(BuildConfig.NEWS_URL));
             } catch (Exception e) {
@@ -467,7 +479,10 @@ public class NewsService extends Service {
         }
         if (stopped) return;
         List<Brief.Line> script;
-        if (brief == null) {
+        if (reportOnly != null) {
+            script = reportOnly.lines();
+            report = reportOnly; // 자막 화면의 카톡 공유
+        } else if (brief == null) {
             if (!manual) { main.post(this::finish); return; }
             script = new ArrayList<>();
             script.add(new Brief.Line("뉴스를 가져오지 못했습니다. 인터넷 연결을 확인해 주세요.", null));
@@ -683,7 +698,7 @@ public class NewsService extends Service {
             startSession();
             startInForeground(PLAYING_TEXT);
             openCaptions();
-            int first = lineOf(from != null ? from : new Prefs(this).resumeTitle());
+            int first = reportOnly != null ? -1 : lineOf(from != null ? from : new Prefs(this).resumeTitle()); // 고른 브리핑은 늘 처음부터
             from = null;
             // 차 블루투스는 소리가 들어온 뒤에야 열려 첫머리를 먹는다 (2026-10-19 출근길): 소리 없는 소리로 먼저 열고 1초 뒤 읽는다
             holdButtons(true);
@@ -1755,7 +1770,7 @@ public class NewsService extends Service {
     private void finish() {
         if (!stopped) new Prefs(this).noteAudio("읽기 끝" + (completed ? " (끝까지)" : ""));
         // 멈춤·끄기로 끝나면 그 기사를 기억해 오늘 다시 들을 때 거기서 시작하고, 끝까지 다 들었으면 다음엔 처음부터
-        if (tts != null && !stopped) {
+        if (tts != null && !stopped && reportOnly == null) { // 브리핑만 들었으면 뉴스에서 멈춘 곳은 그대로 둔다
             Brief.Item at = completed ? null : stoppedAt();
             new Prefs(this).setResumeTitle(at == null ? "" : at.title);
         }
