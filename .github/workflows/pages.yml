@@ -93,10 +93,32 @@ jobs:
         run: |
           python3 -m pip install --user -q pillow
           [ -f _site/briefing.json ] && python3 tools/logos.py _site logo-cache
+      # 매일 농업 브리핑을 쓸 제목 목록의 재료 (아래 titles 작업)
+      - uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: briefing
+          path: _site/briefing.json
+          retention-days: 1
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+
+  # 아침판의 농업 제목들을 farm-titles 가지에 놓는다: 클라우드 예약 작업이 이것을 보고 농업 브리핑을 쓴다 (tools/daily.js, 2026-12-30)
+  titles:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          name: briefing
+      - run: node tools/daily.js publish briefing.json
 
   # 올리기만 한 줄로 세우고, 새 것이 오면 앞선 것은 그만둔다: 2026-10-10 밤 배포 하나가 'waiting'에 멈춘 채 순서를 막아
   # 그 뒤 새벽 원고가 모두 대기·취소됐다

@@ -1,0 +1,19 @@
+# 매일 농업 브리핑이 올라오면(클라우드 예약 작업이 claude/daily-brief 가지에 올림, tools/daily.js) 사이트를 다시 만들어 싣는다.
+# 가지에 올린 것으로 시작하므로 그 가지에 있는 이 파일이 쓰인다.
+name: Daily farm brief
+
+on:
+  push:
+    branches: ['claude/daily-brief']
+
+permissions:
+  actions: write
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main -R "$GITHUB_REPOSITORY"

@@ -16,6 +16,7 @@ const tts = require('./tts.js');
 const naver = require('./naver.js');
 const region = require('./region.js');
 const report = require('./report.js');
+const daily = require('./daily.js');
 
 const SPARE = 2; // 언론사마다 take보다 2건 더 모은다: 다른 언론사와 겹치는 기사를 빼고도 take건을 채우도록
 const UA = 'Mozilla/5.0 (compatible; news-briefing/1.0; +https://github.com/kimyh1981/Personal-Project)';
@@ -510,8 +511,8 @@ if (require.main === module) {
     const rep = await report.fetchReport(get, Date.now(), b.log);
     if (rep) b.reportEnc = rep;
     // 매일 농업 브리핑: 아침판에만 (오후판은 그 뒤 새로 모은 기사라 제목으로 읽는다)
-    const daily = b.edition === 'evening' ? null : await report.fetchDaily(get, Date.now(), b.log);
-    if (daily) b.dailyEnc = daily;
+    const farm = b.edition === 'evening' ? null : await daily.fetchDaily(get, Date.now(), process.env.LESSON_CODE || '', b.log);
+    if (farm) b.dailyEnc = farm;
     fs.writeFileSync(path.join(out, 'briefing.json'), JSON.stringify(b, null, 1));
     fs.writeFileSync(path.join(out, 'briefing.txt'), speechText(b));
     // 앱의 '당겨서 새로 받기'가 먼저 확인하는 작은 파일: 원고 시각만 (1.3MB 원고를 받기 전에 새 원고가 있는지 안다)
