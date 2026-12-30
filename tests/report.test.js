@@ -48,3 +48,16 @@ test('받기: 이번 주 것만 돌려주고, 없거나 오래되면 기록만 �
   assert.equal(await report.fetchReport(async () => { const e = new Error('HTTP 404'); e.status = 404; throw e; }, at('2026-11-23T05:00:00+09:00'), log), null);
   assert.deepEqual(log, ['비료시장 주간 브리핑: 2026-11-23분 실음', '비료시장 주간 브리핑: 2026-11-23분이라 싣지 않음', '비료시장 주간 브리핑 없음 (404)']);
 });
+
+test('매일 농업 브리핑은 오늘(서울) 것만 싣고, 없으면 제목으로 읽게 비워 둔다', async () => {
+  const sealed = report.sealReport({ title: '오늘의 농업 브리핑', date: '2026-12-31', segments: [{ name: '국내', text: '쌀값은 그대로입니다.' }] }, 'test-code');
+  const urls = [];
+  const get = async (u) => { urls.push(u); return JSON.stringify(sealed); };
+  assert.deepEqual(await report.fetchDaily(get, at('2026-12-31T05:50:00+09:00')), sealed);
+  assert.deepEqual(urls, [report.DAILY_URL]);
+  assert.equal(await report.fetchDaily(get, at('2027-01-01T05:50:00+09:00')), null); // 어제 것
+  assert.equal(await report.fetchDaily(get, at('2026-12-30T23:00:00+09:00')), null); // 내일 것
+  const log = [];
+  assert.equal(await report.fetchDaily(async () => { throw Object.assign(new Error('x'), { status: 404 }); }, at('2026-12-31T05:50:00+09:00'), log), null);
+  assert.match(log[0], /농업 브리핑 없음/);
+});

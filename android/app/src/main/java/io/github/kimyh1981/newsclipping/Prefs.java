@@ -55,6 +55,10 @@ final class Prefs {
     void setSources(Set<String> ids) { p.edit().putStringSet("sources", new HashSet<>(ids)).apply(); }
     void resetSources() { p.edit().remove("sources").apply(); }
 
+    /** 농업 뉴스를 제목 대신 하루 한 편 브리핑으로 (시범 2026-12-30, 끄면 예전처럼 제목) */
+    boolean farmBrief() { return p.getBoolean("farmBrief", true); }
+    void setFarmBrief(boolean v) { p.edit().putBoolean("farmBrief", v).apply(); }
+
     /** 섹션 재생 순서(섹션 id). 비어 있으면 서버 순서 */
     List<String> order() { return split(p.getString("order", "")); }
 

@@ -509,8 +509,13 @@ public class NewsService extends Service {
             for (String k : abroad) forms.addAll(Abroad.forms(k));
             brief.prefer((sec, src) -> Abroad.FOREIGN_FARM.contains(sec.id) || (!src.country.isEmpty() && countries.contains(src.country)), forms);
             List<Brief.Picked> picked = brief.select(prefs.sources(), prefs.order());
-            Extras.addKeywords(brief, picked, prefs.keywords(), now);
-            Abroad.addCountryNews(brief, picked, countries, abroad, now);
+            // 오늘의 농업 브리핑이 왔으면 농업 제목들 대신 읽는다. 없는 날은 예전처럼 제목과 키워드 기사 (시범 2026-12-30)
+            if (BuildConfig.LESSONS && prefs.farmBrief() && Brief.replaceFarm(picked, brief.daily)) {
+                daily = brief.daily;
+            } else {
+                Extras.addKeywords(brief, picked, prefs.keywords(), now);
+                Abroad.addCountryNews(brief, picked, countries, abroad, now);
+            }
             boolean evening = Brief.evening(now);
             // 세계 비료시장 주간 브리핑: 정식판 아침판에서 그 주에 처음 들을 때 한 번, 맨 끝에 (주인 요청 2026-11-20, 순서 11-23)
             if (BuildConfig.LESSONS && !evening && brief.report != null && !prefs.reportHeard(brief.report.date)) {
@@ -1076,6 +1081,8 @@ public class NewsService extends Service {
     private String reportDate = "";
     /** 이번 원고에 넣은 비료시장 브리핑 (자막 화면의 카톡 공유용, 없으면 null) */
     private volatile Brief.Report report;
+    /** 이번 원고에 넣은 오늘의 농업 브리핑 (카톡 공유용, 없으면 null) */
+    private volatile Brief.Report daily;
 
     /** 이 차례가 비료시장 브리핑 줄인가 (1.2배 빠르게 읽는다, 주인 요청 2026-11-20) */
     private boolean reportStep(Step s) {
@@ -1108,15 +1115,15 @@ public class NewsService extends Service {
         return it == null ? "" : it.title;
     }
 
-    /** 지금 비료시장 브리핑을 읽는 중이면 그 브리핑, 아니면 null (카톡 공유용) */
+    /** 지금 비료시장 브리핑이나 농업 브리핑을 읽는 중이면 그 브리핑, 아니면 null (카톡 공유용) */
     static Brief.Report currentReport() {
         NewsService s = running;
-        if (s == null || s.report == null || s.current >= s.lines.size()) return null;
+        if (s == null || s.current >= s.lines.size()) return null;
         int i = s.current;
         if (s.lines.get(i).lesson > 0) return null;
         while (i > 0 && s.lines.get(i).item == null) i--;
         Brief.Item it = s.lines.get(i).item;
-        return it != null && it.group.startsWith("rep-") ? s.report : null;
+        return it == null ? null : it.group.startsWith("rep-") ? s.report : it.group.startsWith("day-") ? s.daily : null;
     }
 
     static String currentLink() {
