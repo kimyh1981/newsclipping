@@ -26,7 +26,7 @@ final class Abroad {
 
     private static final String TAG = "newsclipping";
     /** 해외농업 키워드 기사를 모아 읽는 섹션 (폰에서 만든다) */
-    static final String SECTION = "abroad-kw";
+    static final String SECTION = Extras.ABROAD_KEYWORDS;
     static final String TITLE = "해외농업 키워드 뉴스";
     /** 키워드가 해외 언론사 기사 고르기에 작용하는 섹션 (나라와 상관없이) */
     static final java.util.regex.Pattern KOREA = java.util.regex.Pattern.compile("한국(?!어)|대한민국|韓|서울|부산|인천|제주|삼성|SK하이닉스|현대차|기아|LG|롯데|한화|포스코|카카오|네이버|코스피|이재명|원화|K-?팝|K-?푸드|K-?뷰티");

@@ -36,6 +36,8 @@ final class Extras {
     static final String FARM_KEYWORDS = "farm-keywords";
     /** 해외 농업·비료 시장 뉴스 섹션 (feeds.json) */
     static final String FERT_WORLD = "fert-world";
+    /** 폰이 찾은 해외농업 키워드 기사 섹션 (Abroad) */
+    static final String ABROAD_KEYWORDS = "abroad-kw";
 
     /** 사람이 넣은 언론사. feed는 확인해 둔 RSS 주소(없으면 매번 찾는다) */
     static final class Custom {

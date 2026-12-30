@@ -266,7 +266,7 @@ final class Brief {
 
     static final String DAILY_SECTION = "farm-brief";
     /** 농업 브리핑 한 편이 대신하는 섹션들 (제목은 웹 기사 목록에 그대로 있다) */
-    static final Set<String> FARM_SECTIONS = new HashSet<>(java.util.Arrays.asList(Extras.FARM, Extras.FARM_KEYWORDS, "global-agri", Extras.FERT_WORLD, "agri-keywords", Abroad.SECTION));
+    static final Set<String> FARM_SECTIONS = new HashSet<>(java.util.Arrays.asList(Extras.FARM, Extras.FARM_KEYWORDS, "global-agri", Extras.FERT_WORLD, "agri-keywords", Extras.ABROAD_KEYWORDS));
 
     /**
      * 농업 제목 섹션들을 오늘의 농업 브리핑 한 편으로 바꾼다. 자리는 그 섹션들 가운데 맨 앞 (시범, 주인 결정 2026-12-30:
