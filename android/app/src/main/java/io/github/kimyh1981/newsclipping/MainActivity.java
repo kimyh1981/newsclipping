@@ -222,6 +222,7 @@ public class MainActivity extends Activity {
         LinearLayout today = section(newsPage, "오늘 뉴스", null);
         row(today, "오늘 기사 목록 (웹)", v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "?app"))), true).setText("");
         if (BuildConfig.LESSONS) row(today, "비료시장 주간 브리핑 모음", v -> showReports(), true).setText("");
+        if (BuildConfig.LESSONS) switchRow(today, "농업 뉴스는 하루 한 편 브리핑으로 (끄면 제목)", on -> prefs.setFarmBrief(on), true).setChecked(prefs.farmBrief());
         sourcesVal = row(today, "들을 언론사", v -> withBrief(this::showSources), true);
         orderVal = row(today, "섹션 순서", v -> withBrief(this::showOrder), true);
         customVal = row(today, "언론사 직접 넣기 (주소)", v -> withBrief(this::showCustom), true);

@@ -16,6 +16,7 @@ const tts = require('./tts.js');
 const naver = require('./naver.js');
 const region = require('./region.js');
 const report = require('./report.js');
+const daily = require('./daily.js');
 
 const SPARE = 2; // 언론사마다 take보다 2건 더 모은다: 다른 언론사와 겹치는 기사를 빼고도 take건을 채우도록
 const UA = 'Mozilla/5.0 (compatible; news-briefing/1.0; +https://github.com/kimyh1981/Personal-Project)';
@@ -262,6 +263,7 @@ async function readSource(src, log, lang, now = Date.now(), edition = 'morning')
     }
   }
   const tries = [];
+  let failed = false; // 비어 있는 것(기사가 없는 날)과 막힌 것을 가린다: 막힌 언론사만 먼젓번 원고로 채운다 (reuse)
   if (src.url) tries.push(['RSS', src.url]);
   if (src.google) tries.push(['구글', googleUrl(src.google, src.when, src.edition || lang)]);
   for (const [kind, url] of tries) {
@@ -282,9 +284,33 @@ async function readSource(src, log, lang, now = Date.now(), edition = 'morning')
       log.push(`${src.name}: ${kind} 비어 있음`);
     } catch (err) {
       log.push(`${src.name}: ${kind} 실패 (${err.cause?.code || err.message})`);
+      failed = true;
     }
   }
-  return [];
+  return Object.assign([], { failed });
+}
+
+/**
+ * 같은 날 같은 판을 다시 모을 때, 막혀서(429·503·시간 초과) 못 받은 언론사는 지금 사이트에 있는 원고의 기사를 그대로 쓴다.
+ * 2026-12-31: 새벽 4시 28분에 잘 만든 아침판을 6시 41분에 다시 모으다가 구글 뉴스가 모두 막혀, 해외·농업 기사가 거의 없는 원고로 덮었다
+ * sections의 언론사에는 blocked(이번에 막혔나)가 붙어 있고, 여기서 지운다
+ */
+function reuse(sections, live, now, edition, log) {
+  const same = live && live.generatedAt && naver.seoulDate(Date.parse(live.generatedAt)) === naver.seoulDate(now) && (live.edition || 'morning') === edition;
+  let sources = 0;
+  let items = 0;
+  for (const sec of sections) for (const src of sec.sources) {
+    if (same && src.blocked && !src.items.length) {
+      const was = ((live.sections || []).find((x) => x.id === sec.id)?.sources || []).find((x) => x.id === src.id);
+      if (was && (was.items || []).length) {
+        src.items = noBody({ sections: [{ sources: [was] }] }).sections[0].sources[0].items;
+        sources++;
+        items += src.items.length;
+      }
+    }
+    delete src.blocked;
+  }
+  if (sources) log.push(`막힌 언론사 ${sources}곳은 같은 판의 먼젓번 기사 ${items}건을 그대로 씀`);
 }
 
 // 전날(과 그 전날) 원고에 나온 기사: 링크나 제목이 같으면 오늘은 빼고 그다음 기사로 채운다.
@@ -329,7 +355,7 @@ const noBody = (b) => ({
   ...b,
   sections: (b.sections || []).map((sec) => ({ ...sec, sources: (sec.sources || []).map((src) => ({ ...src, items: (src.items || []).map((it) => Object.fromEntries(Object.entries(it).filter(([k]) => !BODY_FIELDS.includes(k)))) })) })),
 });
-const slim = (b) => { const { audio, earlier, lessons: _, lessonsEnc: __, reportEnc: ___, ...rest } = b; return noBody(rest); }; // 녹음은 그날 것만 남으니 빼고, 겹침 열쇠와 제품 공부 원고(날마다 같음)도 뺀다
+const slim = (b) => { const { audio, earlier, lessons: _, lessonsEnc: __, reportEnc: ___, dailyEnc: ____, ...rest } = b; return noBody(rest); }; // 녹음은 그날 것만 남으니 빼고, 겹침 열쇠와 제품 공부 원고(날마다 같음)도 뺀다
 
 // 제품 공부(product)와 같은 회의 농업영어(english) 원고. 저장소에는 잠긴 것(lessons/lessons.enc.json)만 있다 (퇴사자가 못 보게, 2026-10-17).
 // box: 공개 원고에 그대로 넣는 잠긴 꼴(앱이 사내 코드로 푼다). plain: 녹음하려고 저장소 비밀값 LESSON_CODE로 푼 원문 (코드가 없으면 없음)
@@ -432,7 +458,7 @@ async function collect(config, now = Date.now(), key = '', opts = {}) {
         const isPromo = (it) => promo.some((p) => p.test(it.title));
         repeated += picked.slice(0, take + SPARE).filter(isOld).length;
         const items = picked.filter((it) => !isOld(it) && !isPromo(it)).slice(0, take + SPARE);
-        return { id: source.id, name: source.name, lang, default: source.default !== false, take, items, country: source.country || sec.country || '', site: siteOf(source) };
+        return { id: source.id, name: source.name, lang, default: source.default !== false, take, items, country: source.country || sec.country || '', site: siteOf(source), blocked: !!read.failed };
       })),
     };
   }));
@@ -442,7 +468,11 @@ async function collect(config, now = Date.now(), key = '', opts = {}) {
   const foreign = sections.flatMap((sec) => sec.sources).filter((src) => src.lang !== 'ko');
   const tr = limiter(2);
   for (const batch of [foreign.filter((s) => s.default), foreign.filter((s) => !s.default)]) {
-    await Promise.all(batch.map((src) => tr(async () => { src.items = await translateItems(src.name, src.lang, src.items, log); })));
+    await Promise.all(batch.map((src) => tr(async () => {
+      const had = src.items.length;
+      src.items = await translateItems(src.name, src.lang, src.items, log);
+      if (had && !src.items.length) src.blocked = true; // 번역기가 막혀 다 빠진 것도 막힌 것으로 친다
+    })));
   }
   // 해외 뉴스는 어느 나라 이야기인지 첫머리에 붙여 읽는다 (주인 요청 2026-10-13): "미국, 연준이 금리를 동결했다"
   sections.forEach((sec, i) => {
@@ -456,6 +486,7 @@ async function collect(config, now = Date.now(), key = '', opts = {}) {
     }
   });
   for (const sec of sections) for (const src of sec.sources) delete src.country;
+  reuse(sections, opts.live, now, edition, log);
   if (old.size) log.push(`전날과 겹친 기사 ${repeated}건을 빼고 다음 기사로 채움`);
   if (foreign.length) log.push(`번역기: ${Object.entries(used).map(([k, n]) => `${k} ${n}번`).join(', ') || '없음'}${blocked.size ? ` (429로 막힘: ${[...blocked].join(', ')})` : ''}`);
   group(sections);
@@ -493,6 +524,7 @@ if (require.main === module) {
     try { live = JSON.parse(await get(`${SITE}briefing.json`)); } catch (err) { console.log(`지난 원고를 못 받음: ${err.message}`); }
     const b = await collect(config, Date.now(), process.env.DATA_GO_KR_KEY || '', {
       earlier: earlierKeys(live, Date.now()),
+      live, // 같은 판을 다시 모을 때 막힌 언론사를 채울 먼젓번 원고
       linkLimit: process.env.LINK_LIMIT === undefined ? 300 : Number(process.env.LINK_LIMIT), // 원래 기사 주소를 찾을 구글 뉴스 기사 수
     });
     // 제품 공부 원고(평일 뉴스 뒤 한 회씩, 어느 회를 읽을지는 기기가 진도에 따라 고른다). 녹음에만 원문을 쓰고, 공개 원고에는 잠긴 것만
@@ -509,6 +541,9 @@ if (require.main === module) {
     // 세계 비료시장 주간 브리핑: 주인 예약 작업이 잠가 올린 이번 주 원고를 잠긴 채 싣는다 (정식판 앱만 사내 코드로 푼다)
     const rep = await report.fetchReport(get, Date.now(), b.log);
     if (rep) b.reportEnc = rep;
+    // 매일 농업 브리핑: 아침판에만 (오후판은 그 뒤 새로 모은 기사라 제목으로 읽는다)
+    const farm = b.edition === 'evening' ? null : await daily.fetchDaily(get, Date.now(), process.env.LESSON_CODE || '', b.log);
+    if (farm) b.dailyEnc = farm;
     fs.writeFileSync(path.join(out, 'briefing.json'), JSON.stringify(b, null, 1));
     fs.writeFileSync(path.join(out, 'briefing.txt'), speechText(b));
     // 앱의 '당겨서 새로 받기'가 먼저 확인하는 작은 파일: 원고 시각만 (1.3MB 원고를 받기 전에 새 원고가 있는지 안다)

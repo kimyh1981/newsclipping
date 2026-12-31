@@ -43,6 +43,7 @@ final class Kakao {
 
     /** 비료시장 주간 브리핑 (주인 요청 2026-12-30): 회사 이야기 꼭지는 사내용이라, 뺄지 넣을지 보낼 때마다 고른다 */
     static void report(Activity a, Brief.Report r) {
+        if (r.daily) { send(a, r.shareText(false)); return; } // 농업 브리핑에는 회사 이야기가 없다
         new Sheet(a).setTitle("주간 브리핑 카톡 공유")
                 .setItems(new String[] {"시장 소식만 보내기", "전체 보내기 (사내용: 바이오플랜 의미 포함)"}, (d, which) -> send(a, r.shareText(which == 1)))
                 .setNegativeButton("취소", null)

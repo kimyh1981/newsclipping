@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { EDITIONS, collect, archive, boosted, decode, googleUrl, earlierKeys, itemKeys } = require('../tools/collect.js');
+const { EDITIONS, collect, archive, boosted, decode, googleUrl, earlierKeys, itemKeys, RETRY } = require('../tools/collect.js');
 const brief = require('../js/brief.js');
 
 const NOW = Date.parse('2026-10-05T21:00:00Z');
@@ -222,6 +222,33 @@ test('전날 원고에 나온 기사(같은 링크나 제목)는 빼고 그다�
   assert.deepEqual(b.sections[0].sources[0].items.map((i) => i.title), ['오늘 새 기사', '또 다른 새 기사']);
   assert.ok(b.log.includes('전날과 겹친 기사 1건을 빼고 다음 기사로 채움'));
   assert.deepEqual(b.earlier, earlier); // 다음 날로 넘겨준다
+});
+
+test('같은 판을 다시 모을 때 막힌 언론사만 먼젓번 기사로 채운다', async (t) => {
+  const config = { sections: [{ id: 'f', title: '농업', perSourceLabel: true, limit: 5, sources: [
+    { id: 'a', name: '가', url: 'https://a', take: 2 }, { id: 'b', name: '나', url: 'https://b', take: 2 },
+    { id: 'c', name: '다', url: 'https://c', take: 2 }, { id: 'd', name: '라', url: 'https://d', lang: 'en', take: 2 }] }] };
+  const serve = (pages) => t.mock.method(globalThis, 'fetch', async (url) => {
+    const u = new URL(url);
+    if (pages[u.host] === undefined) return new Response('busy', { status: 429 }); // 번역기도 막힘
+    return pages[u.host] === null ? new Response('busy', { status: 503 }) : new Response(pages[u.host]);
+  });
+  const waits = RETRY.waits;
+  RETRY.waits = [];
+  t.after(() => { RETRY.waits = waits; });
+  const src = (id, title) => ({ id, name: id, items: [{ title, spoken: title, link: `https://${id}/1`, body: '본문' }] });
+  const live = { generatedAt: new Date(NOW - 3600e3).toISOString(), edition: 'morning', sections: [{ id: 'f', sources: [src('a', '먼젓번 가 기사'), src('b', '먼젓번 나 기사'), src('c', '먼젓번 다 기사'), src('d', '먼젓번 옮긴 기사')] }] };
+  serve({ a: feed('새로 받은 가 기사'), b: null, c: feed(), d: feed('Fertilizer prices rise') });
+  const titles = (b) => b.sections[0].sources.map((x) => x.items.map((i) => i.title).join());
+  const b = await collect(config, NOW, '', { live });
+  assert.deepEqual(titles(b), ['새로 받은 가 기사', '먼젓번 나 기사', '', '먼젓번 옮긴 기사']); // 받은 곳은 새것, 기사가 없는 곳은 빈 채로
+  assert.ok(b.log.includes('막힌 언론사 2곳은 같은 판의 먼젓번 기사 2건을 그대로 씀'));
+  assert.ok(!JSON.stringify(b).includes('본문'));
+  assert.ok(b.sections[0].sources.every((x) => !('blocked' in x)));
+  // 어제 원고나 다른 판(오후판)의 기사는 쓰지 않는다
+  for (const other of [{ ...live, generatedAt: new Date(NOW - 86400e3).toISOString() }, { ...live, edition: 'evening' }, null]) {
+    assert.deepEqual(titles(await collect(config, NOW, '', { live: other })), ['새로 받은 가 기사', '', '', '']);
+  }
 });
 
 test('지난 원고 넘겨받기: 같은 날 다시 배포하면 그날 것은 빼고, 최근 이틀만 남긴다', () => {

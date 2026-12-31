@@ -137,6 +137,36 @@ public class LessonsTest {
         }
     }
 
+    // 오늘의 농업 브리핑: 농업 제목 섹션들을 맨 앞 자리에서 한 편으로 바꾸고, 브리핑이 없으면 제목 그대로 (2026-12-30)
+    @Test public void dailyFarmBriefReplacesFarmHeadlines() throws Exception {
+        JSONObject j = new JSONObject(read("tests/fixtures/briefing.json"));
+        try {
+            Brief.lessonCode = "test-code";
+            assertNull(Brief.parse(j.toString()).daily);
+            j.put("dailyEnc", new JSONObject(read("tests/fixtures/report-enc.json")));
+            Brief b = Brief.parse(j.toString());
+            assertNull(b.report); // 주간 브리핑과 섞이지 않는다
+            List<Brief.Picked> picked = new java.util.ArrayList<>();
+            for (String id : new String[] {"papers", "farm", "world", "global-agri", Abroad.SECTION, "ai"}) picked.add(new Brief.Picked(id, id, true));
+            assertFalse(Brief.replaceFarm(picked, null));
+            assertEquals(6, picked.size());
+            assertTrue(Brief.replaceFarm(picked, b.daily));
+            StringBuilder ids = new StringBuilder();
+            for (Brief.Picked p : picked) ids.append(p.id).append(' ');
+            assertEquals("papers farm-brief world ai ", ids.toString());
+            assertEquals("day-0", picked.get(1).items.get(0).group); // 주간 브리핑(rep-, 1.2배·한 주 한 번)과 따로
+            assertEquals(2, picked.get(1).items.size());
+            // 농업 언론사를 다 끈 사람에게는 넣지 않는다
+            List<Brief.Picked> none = new java.util.ArrayList<>(Arrays.asList(new Brief.Picked("papers", "", true)));
+            assertFalse(Brief.replaceFarm(none, b.daily));
+            assertEquals(1, none.size());
+            Brief.lessonCode = "wrong-code";
+            assertNull(Brief.parse(j.toString()).daily);
+        } finally {
+            Brief.lessonCode = "";
+        }
+    }
+
     // 지난 브리핑 모음: 서버 도구(tools/report.js)가 잠근 것을 같은 코드로 풀어 새것부터 (2026-12-30)
     @Test public void reportArchiveOpensNewestFirst() throws Exception {
         String json = read("tests/fixtures/reports-enc.json");

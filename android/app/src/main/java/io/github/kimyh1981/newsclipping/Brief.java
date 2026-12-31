@@ -183,11 +183,15 @@ final class Brief {
     String lessonsSeal = "";
     /** 세계 비료시장 주간 브리핑 (잠긴 reportEnc를 사내 코드로 푼 것, 없거나 못 풀면 null) */
     Report report;
+    /** 오늘의 농업 브리핑 (잠긴 dailyEnc를 푼 것, 그날 원고가 없거나 못 풀면 null → 농업 제목을 읽는다) */
+    Report daily;
 
     /** 세계 비료시장 주간 브리핑: 주인 예약 작업이 월요일마다 쓴 원고 (2026-11-20). 토막 이름과 낭독 글 */
     static final class Report {
         final String date, title;
         final List<String[]> segments = new ArrayList<>();
+        /** 날마다 듣는 농업 브리핑 (아니면 비료시장 주간 브리핑) */
+        boolean daily;
         Report(String date, String title) { this.date = date; this.title = title; }
 
         static Report of(JSONObject plain, String date) throws JSONException {
@@ -205,7 +209,7 @@ final class Brief {
             List<Item> out = new ArrayList<>();
             for (int k = 0; k < segments.size(); k++) {
                 String[] s = segments.get(k);
-                out.add(new Item(s[0], s[1], s[0], "rep-" + k, "", "", Collections.<String>emptyList(), true));
+                out.add(new Item(s[0], s[1], s[0], (daily ? "day-" : "rep-") + k, "", "", Collections.<String>emptyList(), true));
             }
             return out;
         }
@@ -258,6 +262,36 @@ final class Brief {
         Picked p = new Picked(REPORT_SECTION, r.title, false);
         p.items.addAll(r.items());
         picked.add(p);
+    }
+
+    static final String DAILY_SECTION = "farm-brief";
+    /** 농업 브리핑 한 편이 대신하는 섹션들 (제목은 웹 기사 목록에 그대로 있다) */
+    static final Set<String> FARM_SECTIONS = new HashSet<>(java.util.Arrays.asList(Extras.FARM, Extras.FARM_KEYWORDS, "global-agri", Extras.FERT_WORLD, "agri-keywords", Extras.ABROAD_KEYWORDS));
+
+    /**
+     * 농업 제목 섹션들을 오늘의 농업 브리핑 한 편으로 바꾼다. 자리는 그 섹션들 가운데 맨 앞 (시범, 주인 결정 2026-12-30:
+     * 제목을 하나씩 들으면 오래 걸리고 내용을 알기 어렵다). 브리핑이 없거나 농업 섹션을 듣지 않는 사람이면 그대로 두고 false
+     */
+    static boolean replaceFarm(List<Picked> picked, Report r) {
+        if (r == null || r.segments.isEmpty()) return false;
+        int at = -1;
+        for (int i = 0; i < picked.size() && at < 0; i++) if (FARM_SECTIONS.contains(picked.get(i).id)) at = i;
+        if (at < 0) return false;
+        picked.removeIf(p -> FARM_SECTIONS.contains(p.id));
+        Picked p = new Picked(DAILY_SECTION, r.title, false);
+        p.items.addAll(r.items());
+        picked.add(at, p);
+        return true;
+    }
+
+    /** 잠긴 브리핑({ date, box })을 사내 코드로 푼다. 없거나 코드가 틀리면 null: 브리핑만 빼고 나머지는 그대로 */
+    private static Report sealed(JSONObject rep) {
+        if (rep == null || rep.optJSONObject("box") == null || lessonCode.trim().isEmpty()) return null;
+        try {
+            return Report.of(LessonLock.open(rep.getJSONObject("box"), lessonCode), rep.optString("date", ""));
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** 잠긴 제품 공부(lessonsEnc)를 풀 사내 코드. Prefs가 읽어 넣는다 (라이트판은 코드를 넣는 곳이 없어 늘 잠김) */
@@ -318,15 +352,8 @@ final class Brief {
             }
             locked = ls == null;
         }
-        Report report = null;
-        JSONObject rep = b.optJSONObject("reportEnc");
-        if (rep != null && rep.optJSONObject("box") != null && !lessonCode.trim().isEmpty()) {
-            try {
-                report = Report.of(LessonLock.open(rep.getJSONObject("box"), lessonCode), rep.optString("date", ""));
-            } catch (Exception e) {
-                report = null; // 코드가 틀리거나 다른 꼴: 브리핑만 빼고 나머지는 그대로
-            }
-        }
+        Report report = sealed(b.optJSONObject("reportEnc")), daily = sealed(b.optJSONObject("dailyEnc"));
+        if (daily != null) daily.daily = true;
         if (ls != null) {
             JSONArray second = episodes(ls, "product2");
             product(lessons, Lessons.BASIC, episodes(ls, "product"), second.length() > 0);
@@ -348,6 +375,7 @@ final class Brief {
         Brief out = new Brief(b.getString("dateLabel"), auto == null || auto.optBoolean("play", true), sections, audioIds, audio == null ? "audio/" : audio.optString("base", "audio/"), lessons);
         out.lessonsLocked = locked;
         out.report = report;
+        out.daily = daily;
         out.lessonsSeal = enc == null ? "" : enc.optString("salt", "");
         return out;
     }
