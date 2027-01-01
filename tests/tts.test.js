@@ -149,3 +149,19 @@ test('제품 공부와 농업영어: 영어 줄은 영어 목소리로, 한국�
   const { product2, ...old } = b.lessons;
   assert.ok(!wanted({ ...b, lessons: old }).some(([t]) => t === brief.basicIntro(1, '샘플 제품 1회')));
 });
+
+test('녹음 전체 시간: 첫 녹음에 시간을 다 썼으면 다시 녹음하지 않고, 남았으면 남은 만큼만', async () => {
+  const go = async (totalMs) => {
+    const calls = [];
+    const batch = (jobs, voice, ms) => { calls.push(ms); return Object.fromEntries(jobs.map((j) => [j.id, '안 됨'])); };
+    const log = [];
+    await record(B, { out: tmp(), engine: 'edge', log, run, batch, totalMs });
+    return { calls, log: log.join('\n') };
+  };
+  const over = await go(5e3);
+  assert.equal(over.calls.length, 1);
+  assert.match(over.log, /음성 녹음 실패/); // 폰 음성이 읽는다
+  const some = await go(60e3);
+  assert.equal(some.calls.length, 2);
+  assert.ok(some.calls[1] > 10e3 && some.calls[1] <= 60e3);
+});

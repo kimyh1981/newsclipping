@@ -104,11 +104,13 @@ async function synthesize(text, key, voice) {
   return Buffer.from(data.audioContent, 'base64');
 }
 
+const BATCH_MS = 12 * 60e3; // 한 번에 녹음하는 시간
+const TOTAL_MS = 16 * 60e3; // 녹음 전체: 배포 단계의 22분(pages.yml) 안에 끝나게. 남은 줄은 폰 음성이 읽고 다음 배포 때 이어서 녹음한다
 // edge-tts로 여러 줄을 한 번에 녹음: { id: null(성공) | 오류 }. 파이썬이나 edge-tts가 없으면 예외
-function edgeBatch(jobs, voice, rate = '+0%') {
+function edgeBatch(jobs, voice, ms = BATCH_MS, rate = '+0%') {
   const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'edge-')), 'jobs.json');
   fs.writeFileSync(tmp, JSON.stringify(jobs));
-  const r = spawnSync('python3', [path.join(__dirname, 'edge_tts_batch.py'), tmp, voice, rate], { encoding: 'utf8', maxBuffer: 16 << 20, timeout: 12 * 60e3 });
+  const r = spawnSync('python3', [path.join(__dirname, 'edge_tts_batch.py'), tmp, voice, rate], { encoding: 'utf8', maxBuffer: 16 << 20, timeout: ms });
   if (r.error?.code === 'ETIMEDOUT') return {}; // 시간이 다 되면 그때까지 끝난 파일만 쓴다
   if (r.status !== 0) throw new Error((r.stderr || r.error?.message || `종료 코드 ${r.status}`).trim().split('\n').pop());
   return JSON.parse(r.stdout);
@@ -121,6 +123,7 @@ async function record(b, opts) {
   if (engine === 'off' || (engine === 'google' && !key)) return null;
   const voice = opts.voice || (engine === 'edge' ? EDGE_VOICE : VOICE);
   const budget = opts.budget || (engine === 'edge' ? 250000 : 25000); // edge는 돈이 들지 않지만 배포 시간을 넘기지 않게
+  const end = Date.now() + (opts.totalMs || TOTAL_MS);
   const dir = path.join(out, 'audio');
   fs.mkdirSync(dir, { recursive: true });
   if (cache) fs.mkdirSync(cache, { recursive: true });
@@ -166,7 +169,8 @@ async function record(b, opts) {
       }
       // 다국어 음성으로 못 한 줄은 인준 음성(우리말 읽기 규칙)으로 다시: 다음 날 다국어 음성으로 다시 해 보도록 캐시에는 넣지 않는다
       const retry = multilingual(voice) ? failed.filter((j) => !j.voice) : [];
-      const res2 = retry.length ? batch(retry.map(({ id, orig, file }) => ({ id, text: pron.say(orig), file })), EDGE_FALLBACK) : {};
+      const left = Math.min(BATCH_MS, end - Date.now());
+      const res2 = retry.length && left > 10e3 ? batch(retry.map(({ id, orig, file }) => ({ id, text: pron.say(orig), file })), EDGE_FALLBACK, left) : {};
       let fellBack = 0;
       for (const job of failed) {
         if (retry.includes(job) && ok(job) && !res2[job.id]) { done({ ...job, cached: null }); fellBack++; continue; }

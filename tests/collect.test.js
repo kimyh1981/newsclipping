@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { EDITIONS, collect, archive, boosted, decode, googleUrl, earlierKeys, itemKeys, RETRY } = require('../tools/collect.js');
+const { EDITIONS, collect, publish, archive, boosted, decode, googleUrl, earlierKeys, itemKeys, RETRY } = require('../tools/collect.js');
 const brief = require('../js/brief.js');
 
 const NOW = Date.parse('2026-10-05T21:00:00Z');
@@ -414,4 +414,32 @@ test('번역 뒤 남은 영문 이름은 한글 소리로, 사전이 읽는 말�
   assert.deepEqual(await nameSounds(['Jalen Hurts와 재계약'], 'en', meaning), ['Jalen Hurts와 재계약']);
   assert.equal(applyNames('Mia와 Miami', new Map([['Mia', '미아']])), '미아와 Miami'); // 낱말 경계에서만
   assert.deepEqual(await nameSounds(['이름 없음'], 'en', async () => { throw new Error('x'); }), ['이름 없음']);
+});
+
+// 2027-01-01: 읽는 규칙을 바꾼 배포에서 녹음만 16분. 제한 시간에 끊기면 원고 없이 사이트가 올라갈 뻔했다
+test('녹음이 도중에 끊겨도 원고·지난 원고는 이미 저장돼 있고, 제품 공부 원문은 파일에 없다', async (t) => {
+  const fs = require('fs');
+  const path = require('path');
+  const os = require('os');
+  t.mock.method(globalThis, 'fetch', async () => new Response(feed('쌀값 오름')));
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-'));
+  const b = { ...(await collect({ sections: [{ id: 'a', title: '가', limit: 3, sources: [{ id: 'a', name: '가', url: 'https://a' }] }] }, NOW)), lessonsEnc: 'LOCKED' };
+  const read = (f) => fs.readFileSync(path.join(out, f), 'utf8');
+  const getText = async () => { throw new Error('없음'); };
+  const killed = publish(out, b, null, NOW, getText, async () => {
+    for (const f of ['briefing.json', 'briefing.txt', 'latest.json', 'archive/index.json', 'ios/open.txt']) assert.ok(fs.existsSync(path.join(out, f)), f);
+    const saved = JSON.parse(read('briefing.json'));
+    assert.equal(saved.generatedAt, b.generatedAt);
+    assert.equal(saved.audio, null);
+    assert.equal(saved.lessonsEnc, 'LOCKED');
+    throw new Error('끊김');
+  });
+  await assert.rejects(killed, /끊김/);
+  assert.equal(JSON.parse(read('briefing.json')).generatedAt, b.generatedAt);
+  // 끝까지 가면 녹음 목록이 더해진다
+  const kept = await publish(out, b, null, NOW, getText, async () => ({ voice: 'v', base: 'audio/', ids: ['a'] }));
+  assert.deepEqual(JSON.parse(read('briefing.json')).audio.ids, ['a']);
+  assert.equal(kept.length, 1);
+  assert.ok(!fs.existsSync(path.join(out, 'briefing.tmp')));
+  await assert.rejects(publish(out, { ...b, lessons: { product: {} } }, null, NOW, getText, async () => null), /원문은 올리지 않는다/);
 });
