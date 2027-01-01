@@ -620,7 +620,7 @@ final class Pron {
     }
 
     private static final Pattern KOREAN_911 = Pattern.compile("\\s?(?:부동산|대책|조치|합의|선언|총선)");
-    private static final Pattern EVENT_NOUN = Pattern.compile("(?:회의|사태|계엄|비상|내란|사건|담화|쿠데타)");
+    private static final Pattern AFTER_EVENT = Pattern.compile("(?:회의|사태|계엄|비상|내란|사건|담화|쿠데타)");
     private static final Pattern AFTER_NAME = Pattern.compile("(?:은|는|이|가|을|를|의|에|로|과|와|도|에서|부터|까지|으로)(?![가-힣])");
 
     /** a·b 읽기 (js/pron.js의 EVENT와 같게). unit은 뒤에 붙은 일·월·대 같은 말, 없으면 null */
@@ -636,7 +636,7 @@ final class Pron {
             return sino(a) + " " + sino(b); // 24·25일 이십사 이십오일, 11·12월 십일 십이월
         }
         if (x == 0 || y == 0 || x > 12 || y > 31) return m; // 날짜가 아니면 그대로 (기호 규칙이 띄어 읽는다)
-        if (x >= 10 && y < 10) return sino(a) + " " + DIG[y] + (EVENT_NOUN.matcher(rest).lookingAt() ? " " : ""); // 12·3 십이 삼: 붙이면 123처럼 들린다
+        if (x >= 10 && y < 10) return sino(a) + " " + DIG[y] + (AFTER_EVENT.matcher(rest).lookingAt() ? " " : ""); // 12·3 십이 삼: 붙이면 123처럼 들린다
         return sino(a) + (y % 10 == 0 || (x == 12 && y == 12) ? sino(b) : digits1(b)); // 5·18 오일팔, 4·10 사십, 12·12 십이십이
     }
 
