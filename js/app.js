@@ -290,7 +290,7 @@
     return (!b.autoPlay || b.autoPlay.play) && h >= 5 && h < 8;
   }
 
-  // 지난 7일 원고: 서버가 archive/에 남겨 둔 날짜를 골라 그날 기사 목록을 본다 (첫 줄이 오늘)
+  // 지난 14일 원고: 서버가 archive/에 남겨 둔 날짜를 골라 그날 기사 목록을 본다 (첫 줄이 오늘)
   function show(b) {
     stop();
     data = b;
@@ -306,7 +306,7 @@
         const days = (idx && idx.days) || [];
         if (!days.length) return;
         $('day').innerHTML = days.map((d, i) => `<option value="${i ? esc(d.ymd) : ''}">${esc(d.label)}${i ? '' : ' (오늘)'}</option>`).join('');
-        $('dayNote').textContent = days.length < 2 ? '지난 날 기사는 내일부터 하루씩 쌓여요 (최근 7일)' : '최근 7일';
+        $('dayNote').textContent = days.length < 2 ? '지난 날 기사는 내일부터 하루씩 쌓여요 (최근 14일)' : '최근 14일';
         $('days').hidden = false;
       })
       .catch(() => {});
