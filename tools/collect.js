@@ -524,6 +524,30 @@ async function collect(config, now = Date.now(), key = '', opts = {}) {
   return b;
 }
 
+// 사이트에 올릴 파일을 모두 쓴 다음에 녹음하고, 녹음이 끝나면 briefing.json에 녹음 목록만 더한다.
+// 읽는 규칙이 바뀌면 천 줄 넘게 다시 녹음해 제한 시간(pages.yml 22분)에 끊길 수 있는데, 그때 원고 없이 사이트가 올라가지 않게 (2027-01-01)
+// 제품 공부 원문은 record에만 넘긴다: b에 넣으면 먼저 쓴 파일로 공개된다
+async function publish(out, b, live, now, getText, record) {
+  if (b.lessons) throw new Error('제품 공부 원문은 올리지 않는다');
+  const write = () => { // 쓰다가 끊겨도 반쪽 파일이 남지 않게 다 쓴 뒤 이름을 바꾼다
+    fs.writeFileSync(path.join(out, 'briefing.tmp'), JSON.stringify(b, null, 1));
+    fs.renameSync(path.join(out, 'briefing.tmp'), path.join(out, 'briefing.json'));
+  };
+  b.audio = null;
+  write();
+  fs.writeFileSync(path.join(out, 'briefing.txt'), speechText(b));
+  // 앱의 '당겨서 새로 받기'가 먼저 확인하는 작은 파일: 원고 시각만 (1.3MB 원고를 받기 전에 새 원고가 있는지 안다)
+  fs.writeFileSync(path.join(out, 'latest.json'), JSON.stringify({ generatedAt: b.generatedAt, edition: b.edition }));
+  const kept = await archive(out, b, live, now, getText);
+  // 아이폰 단축어가 고른 언론사만 읽도록 언론사마다 조각 원고 (쉬는 날에는 모두 빈 파일)
+  fs.mkdirSync(path.join(out, 'ios', 'at'), { recursive: true });
+  for (const [id, text] of Object.entries(iosPieces(b))) fs.writeFileSync(path.join(out, 'ios', `${id}.txt`), text);
+  for (const [h, text] of Object.entries(iosHours(b))) fs.writeFileSync(path.join(out, 'ios', 'at', `${h}.txt`), text);
+  b.audio = await record();
+  write();
+  return kept;
+}
+
 if (require.main === module) {
   (async () => {
     const out = path.resolve(process.argv[2] || 'dist');
@@ -538,14 +562,6 @@ if (require.main === module) {
     });
     // 제품 공부 원고(평일 뉴스 뒤 한 회씩, 어느 회를 읽을지는 기기가 진도에 따라 고른다). 녹음에만 원문을 쓰고, 공개 원고에는 잠긴 것만
     const { box, plain } = lessons();
-    b.lessons = plain;
-    // 원고 줄을 신경망 음성으로 미리 녹음 (기본: 무료 MS 엣지 음성, GOOGLE_TTS_KEY가 있으면 구글, TTS_ENGINE=off면 안 함). 녹음이 없으면 앱이 폰 음성으로 읽는다
-    const key = process.env.GOOGLE_TTS_KEY || '';
-    b.audio = await tts.record(b, {
-      out, key, engine: process.env.TTS_ENGINE || (key ? 'google' : 'edge'), cache: process.env.TTS_CACHE || '', voice: process.env.TTS_VOICE || '',
-      budget: Number(process.env.TTS_DAILY_CHARS) || 0, log: b.log, run: limiter(4),
-    });
-    delete b.lessons; // 원문은 절대 올리지 않는다
     if (box) b.lessonsEnc = box;
     // 세계 비료시장 주간 브리핑: 주인 예약 작업이 잠가 올린 이번 주 원고를 잠긴 채 싣는다 (정식판 앱만 사내 코드로 푼다)
     const rep = await report.fetchReport(get, Date.now(), b.log);
@@ -553,17 +569,13 @@ if (require.main === module) {
     // 매일 농업 브리핑: 아침판에만 (오후판은 그 뒤 새로 모은 기사라 제목으로 읽는다)
     const farm = b.edition === 'evening' ? null : await daily.fetchDaily(get, Date.now(), process.env.LESSON_CODE || '', b.log);
     if (farm) b.dailyEnc = farm;
-    fs.writeFileSync(path.join(out, 'briefing.json'), JSON.stringify(b, null, 1));
-    fs.writeFileSync(path.join(out, 'briefing.txt'), speechText(b));
-    // 앱의 '당겨서 새로 받기'가 먼저 확인하는 작은 파일: 원고 시각만 (1.3MB 원고를 받기 전에 새 원고가 있는지 안다)
-    fs.writeFileSync(path.join(out, 'latest.json'), JSON.stringify({ generatedAt: b.generatedAt, edition: b.edition }));
-    const kept = await archive(out, b, live, Date.now(), get);
+    // 원고 줄을 신경망 음성으로 미리 녹음 (기본: 무료 MS 엣지 음성, GOOGLE_TTS_KEY가 있으면 구글, TTS_ENGINE=off면 안 함). 녹음이 없으면 앱이 폰 음성으로 읽는다
+    const key = process.env.GOOGLE_TTS_KEY || '';
+    const kept = await publish(out, b, live, Date.now(), get, () => tts.record({ ...b, lessons: plain }, {
+      out, key, engine: process.env.TTS_ENGINE || (key ? 'google' : 'edge'), cache: process.env.TTS_CACHE || '', voice: process.env.TTS_VOICE || '',
+      budget: Number(process.env.TTS_DAILY_CHARS) || 0, log: b.log, run: limiter(4),
+    }));
     console.log(`보관한 원고 ${kept.length}일: ${kept.map((d) => d.ymd).join(', ')}`);
-    // 아이폰 단축어가 고른 언론사만 읽도록 언론사마다 조각 원고 (쉬는 날에는 모두 빈 파일)
-    fs.mkdirSync(path.join(out, 'ios'), { recursive: true });
-    for (const [id, text] of Object.entries(iosPieces(b))) fs.writeFileSync(path.join(out, 'ios', `${id}.txt`), text);
-    fs.mkdirSync(path.join(out, 'ios', 'at'), { recursive: true });
-    for (const [h, text] of Object.entries(iosHours(b))) fs.writeFileSync(path.join(out, 'ios', 'at', `${h}.txt`), text);
     console.log(`뉴스 브리핑 ${b.dateLabel} (기본 언론사): ` + brief.select(b).map((s) => `${s.title} ${s.items.length}건`).join(' · '));
     console.log(`언론사 ${b.sections.reduce((n, s) => n + s.sources.length, 0)}곳, 기사 ${b.sections.reduce((n, s) => n + s.sources.reduce((m, x) => m + x.items.length, 0), 0)}건`);
     b.log.forEach((l) => console.log('  ' + l));
@@ -573,4 +585,4 @@ if (require.main === module) {
   })();
 }
 
-module.exports = { leftoverNames, applyNames, nameSounds, EDITIONS, editionOf, collect, archive, slim, lessons, boosted, earlierKeys, itemKeys, titleKey, decode, googleUrl, translate, speechText, iosPieces, iosHours, RETRY };
+module.exports = { leftoverNames, applyNames, nameSounds, EDITIONS, editionOf, collect, publish, archive, slim, lessons, boosted, earlierKeys, itemKeys, titleKey, decode, googleUrl, translate, speechText, iosPieces, iosHours, RETRY };
