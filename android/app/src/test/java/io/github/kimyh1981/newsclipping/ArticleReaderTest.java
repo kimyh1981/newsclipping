@@ -98,8 +98,8 @@ public class ArticleReaderTest {
     // 2026-10-27 주인 '9,11 테러를 구 십일로 읽는다': NFKC가 ㆍ를 옛 자모로 바꿔 지워졌다. 가운뎃점 닮은 기호는 먼저 ·로
     @Test public void middleDotVariantsAreReadAsDates() {
         assertEquals("9·11 테러 25주년을 맞아 추모식이 열렸다.", ArticleReader.split("9ㆍ11 테러 25주년을 맞아 추모식이 열렸다.").get(0));
-        assertEquals("구일일 테러 이십오주년을 맞아 추모식이 열렸다.", heard("9ㆍ11 테러 25주년을 맞아 추모식이 열렸다."));
-        assertEquals("구일일 테러 이십오주년을 맞아 추모식이 열렸다.", heard("9‧11 테러 25주년을 맞아 추모식이 열렸다."));
+        assertEquals("나인 일레븐 테러 이십오주년을 맞아 추모식이 열렸다.", heard("9ㆍ11 테러 25주년을 맞아 추모식이 열렸다."));
+        assertEquals("나인 일레븐 테러 이십오주년을 맞아 추모식이 열렸다.", heard("9‧11 테러 25주년을 맞아 추모식이 열렸다."));
         assertEquals("오일팔 민주화운동 기념식이 열렸다.", heard("5ㆍ18 민주화운동 기념식이 열렸다."));
         assertEquals("선별, 포장, 출하를 한곳에서 맡는다.", heard("선별ㆍ포장ㆍ출하를 한곳에서 맡는다.")); // 지금은 '선별포장'으로 붙었다
     }
@@ -159,5 +159,19 @@ public class ArticleReaderTest {
         assertEquals(2, p.size()); // 문단 둘 (군글 문단은 빠짐)
         assertEquals(P1, p.get(0).get(0));
         assertEquals(P2, p.get(1).get(0));
+    }
+
+    // 본문을 말하듯: tools/polite.js와 같은 기대값(tests/fixtures/polite.json)을 같이 쓴다 (주인 2026-12-31)
+    @Test public void bodyIsSpokenPolitely() throws Exception {
+        java.nio.file.Path f = null;
+        for (java.nio.file.Path p = java.nio.file.Paths.get("").toAbsolutePath(); p != null && f == null; p = p.getParent())
+            if (java.nio.file.Files.exists(p.resolve("tests/fixtures/polite.json"))) f = p.resolve("tests/fixtures/polite.json");
+        org.json.JSONArray cases = new org.json.JSONArray(new String(java.nio.file.Files.readAllBytes(f), java.nio.charset.StandardCharsets.UTF_8));
+        for (int i = 0; i < cases.length(); i++) {
+            org.json.JSONArray c = cases.getJSONArray(i), want = c.getJSONArray(1);
+            List<String> got = ArticleReader.spoken(java.util.Arrays.asList(java.util.Arrays.asList(c.getString(0)))).get(0);
+            assertEquals(c.getString(0), want.length(), got.size());
+            for (int k = 0; k < want.length(); k++) assertEquals(want.getString(k), got.get(k));
+        }
     }
 }
