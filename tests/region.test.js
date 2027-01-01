@@ -7,6 +7,9 @@ test('해외 뉴스: 제목에서 어느 나라 이야기인지 찾아 첫머리
   assert.strictEqual(regionOf('지부티 해안에서 이주 보트 전복'), '지부티');
   assert.strictEqual(regionOf('인도네시아 쌀 수출 늘어'), '인도네시아'); // 인도가 아니라
   assert.strictEqual(regionOf('트럼프, 시진핑과 통화', '중국'), '중국'); // 섹션 나라가 제목에 있으면 그 나라
+  assert.strictEqual(regionOf('NHK 목 자랑 참가자 모집', '일본'), '일본'); // 참'가자'를 팔레스타인으로 들었다
+  assert.strictEqual(regionOf('FOMC 참가자 12월 의사 요지', '일본'), '일본');
+  assert.strictEqual(regionOf('가자지구 휴전 합의'), '팔레스타인');
   assert.strictEqual(regionOf('주식 시장에서 주목할 6가지', '미국'), '미국'); // 못 찾으면 언론사·섹션 나라
   assert.strictEqual(regionOf('주식 시장에서 주목할 6가지'), '');
   assert.strictEqual(withRegion('연준이 금리를 동결했다', '미국'), '미국, 연준이 금리를 동결했다');

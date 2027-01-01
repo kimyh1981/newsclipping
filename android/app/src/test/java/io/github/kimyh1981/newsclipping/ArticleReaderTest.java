@@ -98,8 +98,8 @@ public class ArticleReaderTest {
     // 2026-10-27 주인 '9,11 테러를 구 십일로 읽는다': NFKC가 ㆍ를 옛 자모로 바꿔 지워졌다. 가운뎃점 닮은 기호는 먼저 ·로
     @Test public void middleDotVariantsAreReadAsDates() {
         assertEquals("9·11 테러 25주년을 맞아 추모식이 열렸다.", ArticleReader.split("9ㆍ11 테러 25주년을 맞아 추모식이 열렸다.").get(0));
-        assertEquals("구일일 테러 이십오주년을 맞아 추모식이 열렸다.", heard("9ㆍ11 테러 25주년을 맞아 추모식이 열렸다."));
-        assertEquals("구일일 테러 이십오주년을 맞아 추모식이 열렸다.", heard("9‧11 테러 25주년을 맞아 추모식이 열렸다."));
+        assertEquals("나인 일레븐 테러 이십오주년을 맞아 추모식이 열렸다.", heard("9ㆍ11 테러 25주년을 맞아 추모식이 열렸다."));
+        assertEquals("나인 일레븐 테러 이십오주년을 맞아 추모식이 열렸다.", heard("9‧11 테러 25주년을 맞아 추모식이 열렸다."));
         assertEquals("오일팔 민주화운동 기념식이 열렸다.", heard("5ㆍ18 민주화운동 기념식이 열렸다."));
         assertEquals("선별, 포장, 출하를 한곳에서 맡는다.", heard("선별ㆍ포장ㆍ출하를 한곳에서 맡는다.")); // 지금은 '선별포장'으로 붙었다
     }
