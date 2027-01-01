@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const rss = require('./rss.js');
+const names = require('./names.js');
 const brief = require('../js/brief.js');
 const pron = require('../js/pron.js');
 const holidays = require('./holidays.js');
@@ -474,6 +475,14 @@ async function collect(config, now = Date.now(), key = '', opts = {}) {
       if (had && !src.items.length) src.blocked = true; // 번역기가 막혀 다 빠진 것도 막힌 것으로 친다
     })));
   }
+  // 지명·인명을 그 나라 사람이 부르는 소리로 (주인 2026-12-31). 나라를 붙이기 전에: '기아라이'를 한국 이야기로 알았다
+  const unsure = new Set();
+  for (const src of foreign) for (const it of src.items) {
+    const fixed = names.fix(it.spoken, it.original, it.lang);
+    it.spoken = fixed.spoken;
+    fixed.unsure.forEach((x) => unsure.add(x));
+  }
+  if (unsure.size) log.push(`이름 읽기 확인 필요 ${unsure.size}개 (표에 없어 표기법 규칙으로 읽음): ${[...unsure].slice(0, 30).join(', ')}`);
   // 해외 뉴스는 어느 나라 이야기인지 첫머리에 붙여 읽는다 (주인 요청 2026-10-13): "미국, 연준이 금리를 동결했다"
   sections.forEach((sec, i) => {
     if (!config.sections[i].region) return;

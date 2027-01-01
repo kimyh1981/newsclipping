@@ -36,7 +36,7 @@ final class ArticleReader {
     static List<List<String>> read(String url) throws Exception {
         String text = text(Extras.get(url, 15000)); // 늦는 사이트도 기다린다 (YTN 8초 초과, 10/18 점검)
         if (foreign(text)) text = translate(text);
-        return paragraphs(text);
+        return spoken(paragraphs(text));
     }
 
     /** 문단별 문장들 (자막 화면에서 위로 쓸면 다음 문단, 아래로 쓸면 이전 문단, 주인 요청 2026-10-18). 빈 문단은 뺀다 */
@@ -53,6 +53,67 @@ final class ArticleReader {
                 last = x;
             }
             if (!s.isEmpty()) out.add(s);
+        }
+        return out;
+    }
+
+    // ---- 본문을 말하듯 (주인 2026-12-31): '~했다' → '~했습니다', 긴 문장은 '했으며·했고'에서 나눈다. tools/polite.js와 같은 규칙 (tests/fixtures/polite.json) ----
+    private static final String LAST = " ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ";
+    /** '다'로 끝나도 서술어가 아닌 말 */
+    private static final Pattern NOT_VERB = Pattern.compile("(?:캐나다|바다|르완다|우간다|그레나다|보다|마다|모두 다|아마다|람다|소다|판다|^다|\\s다)$");
+    private static final Pattern ENDS_DA = Pattern.compile("(?s)^(.*[가-힣]다)([.!?]*)$");
+    private static final Pattern CLAUSE = Pattern.compile("([가-힣])(으며|고|지만),? ");
+    private static final Pattern STAYS = Pattern.compile("(?:있|없|말|밝|전|덧|강|설|했|주|보|해)");
+    private static final int LONG = 80, PART = 25;
+
+    private static char coda(char c) { return c >= '가' && c <= '힣' ? LAST.charAt((c - '가') % 28) : '?'; }
+    private static char withCoda(char c, char k) { return (char) (c - (c - '가') % 28 + LAST.indexOf(k)); }
+
+    /** 문장 끝만 존댓말로 ('…다."'처럼 남의 말을 옮긴 것은 그대로) */
+    static String polite(String s) {
+        Matcher m = ENDS_DA.matcher(s);
+        if (!m.find()) return s;
+        String w = m.group(1);
+        int n = w.length();
+        if (n < 2 || NOT_VERB.matcher(w).find()) return s;
+        char c = w.charAt(n - 2), k = coda(c);
+        if (k == '?' || c == '니' && n > 2 && coda(w.charAt(n - 3)) == 'ㅂ') return s;
+        String head = w.substring(0, n - 2);
+        String v;
+        if (c == '는' && !head.isEmpty()) v = head + "습니다"; // 먹는다 → 먹습니다
+        else if (c == '니' && head.endsWith("아")) v = head + "닙니다";
+        else if (k == 'ㄴ' || k == ' ' || k == 'ㄹ') v = head + withCoda(c, 'ㅂ') + "니다"; // 한다 합니다, 크다 큽니다, 것이다 것입니다
+        else v = head + c + "습니다"; // 했다 했습니다
+        return v + m.group(2);
+    }
+
+    /** 긴 문장을 '…했으며, …' '…했고, …'에서 나눈다: 가운데에 가장 가까운 곳. 큰따옴표 안에서는 나누지 않는다 */
+    static List<String> splitLong(String s) {
+        List<String> out = new ArrayList<>();
+        if (s.length() < LONG) { out.add(s); return out; }
+        double best = -1;
+        int left = 0, next = 0;
+        boolean but = false;
+        Matcher m = CLAUSE.matcher(s);
+        while (m.find()) {
+            if (coda(m.group(1).charAt(0)) != 'ㅆ' || m.group(2).equals("고") && STAYS.matcher(s.substring(m.end())).lookingAt()) continue;
+            int l = m.start() + 1, r = s.length() - m.end();
+            if (l < PART || r < PART || s.substring(0, l).replaceAll("[^\"“”]", "").length() % 2 == 1) continue;
+            double off = Math.abs(l - s.length() / 2.0);
+            if (best < 0 || off < best) { best = off; left = l; next = m.end(); but = m.group(2).equals("지만"); }
+        }
+        if (best < 0) { out.add(s); return out; }
+        out.addAll(splitLong(s.substring(0, left) + "다."));
+        out.addAll(splitLong((but ? "하지만 " : "") + s.substring(next)));
+        return out;
+    }
+
+    static List<List<String>> spoken(List<List<String>> paragraphs) {
+        List<List<String>> out = new ArrayList<>();
+        for (List<String> p : paragraphs) {
+            List<String> q = new ArrayList<>();
+            for (String s : p) for (String x : splitLong(s)) q.add(polite(x));
+            out.add(q);
         }
         return out;
     }

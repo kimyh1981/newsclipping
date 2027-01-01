@@ -3,6 +3,7 @@
 // 사전만 고치고 `node tools/pron-dict.js`를 돌리면 웹·앱이 같은 소리로 읽는다. `--check`는 두 파일이 사전과 같은지만 본다(시험용).
 const fs = require('fs');
 const path = require('path');
+const names = require('./names.js');
 
 const root = path.join(__dirname, '..');
 const DATA = path.join(root, 'data', 'pron-dict.json');
@@ -14,7 +15,7 @@ const END = '// </사전>';
 /** 사전을 읽어 겹침을 없애고 긴 것부터 줄 세운다 (짧은 것이 긴 것의 일부를 먼저 바꾸지 않게) */
 function load(file = DATA) {
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const words = new Map();
+  const words = new Map(file === DATA ? names.latinWords() : []); // 나라별 이름표(data/names.json)의 영문 표기가 먼저
   for (const [w, say] of d.words || []) if (w && say && !words.has(w)) words.set(w, say);
   const units = new Map();
   for (const [u, say, alone, pre] of d.units || []) if (u && say && !units.has(u)) units.set(u, [say, alone ? 1 : 0, pre || '']);

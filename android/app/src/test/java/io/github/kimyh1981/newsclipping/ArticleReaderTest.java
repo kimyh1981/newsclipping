@@ -160,4 +160,18 @@ public class ArticleReaderTest {
         assertEquals(P1, p.get(0).get(0));
         assertEquals(P2, p.get(1).get(0));
     }
+
+    // 본문을 말하듯: tools/polite.js와 같은 기대값(tests/fixtures/polite.json)을 같이 쓴다 (주인 2026-12-31)
+    @Test public void bodyIsSpokenPolitely() throws Exception {
+        java.nio.file.Path f = null;
+        for (java.nio.file.Path p = java.nio.file.Paths.get("").toAbsolutePath(); p != null && f == null; p = p.getParent())
+            if (java.nio.file.Files.exists(p.resolve("tests/fixtures/polite.json"))) f = p.resolve("tests/fixtures/polite.json");
+        org.json.JSONArray cases = new org.json.JSONArray(new String(java.nio.file.Files.readAllBytes(f), java.nio.charset.StandardCharsets.UTF_8));
+        for (int i = 0; i < cases.length(); i++) {
+            org.json.JSONArray c = cases.getJSONArray(i), want = c.getJSONArray(1);
+            List<String> got = ArticleReader.spoken(java.util.Arrays.asList(java.util.Arrays.asList(c.getString(0)))).get(0);
+            assertEquals(c.getString(0), want.length(), got.size());
+            for (int k = 0; k < want.length(); k++) assertEquals(want.getString(k), got.get(k));
+        }
+    }
 }

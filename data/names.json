@@ -1,0 +1,39 @@
+{
+  "_설명": "나라별 지명·인명을 그 나라 사람이 부르는 소리로 (주인 2026-12-31). 한 줄 = '현지 글자|영문 표기=읽는 소리=번역기가 잘못 옮긴 꼴|…'. 서버(tools/names.js)는 원문 제목에 앞칸이 있으면 번역문의 잘못된 꼴을 읽는 소리로 바꾸고, 영문 표기는 tools/pron-dict.js가 js/pron.js·Pron.java 사전에도 넣는다. 고친 뒤 node tools/pron-dict.js. 근거: 국립국어원 외래어 표기법(나라별 표기 세칙).",
+  "vi": [
+    "Hà Nội|Ha Noi|Hanoi=하노이", "TP HCM|TPHCM|TP.HCM|TP. HCM|Hồ Chí Minh|Ho Chi Minh|HCMC=호찌민=호치민", "Sài Gòn|Saigon=사이공", "Đà Nẵng|Da Nang|Danang=다낭", "Hải Phòng|Hai Phong|Haiphong=하이퐁", "Cần Thơ|Can Tho=껀터=칸토|칸터|껀토|깐토|깐터", "Huế=후에=후에(휴)|휴에",
+    "An Giang=안장=안기앙|안지앙|안 장|안 지앙", "Bạc Liêu|Bac Lieu=박리에우=박리에유|박 리에우", "Bến Tre|Ben Tre=벤째=벤트레|벤쩨|벤 트레", "Cà Mau|Ca Mau=까마우=카마우|까 마우|카 마우", "Đồng Tháp|Dong Thap=동탑=동 탑|동탭", "Hậu Giang|Hau Giang=허우장=하우장|하우지앙|하우 장", "Kiên Giang|Kien Giang=끼엔장=키엔장|끼엔 장|키엔지앙", "Long An=롱안=롱 안", "Sóc Trăng|Soc Trang=속짱=속트랑|속 짱", "Tiền Giang|Tien Giang=띠엔장=티엔장|띠엔 장|티엔지앙", "Trà Vinh|Tra Vinh=짜빈=트라빈|짜 빈", "Vĩnh Long|Vinh Long=빈롱=빈 롱",
+    "Lâm Đồng|Lam Dong=럼동=람동|램동|람 동", "Gia Lai=잘라이=기아라이|지아라이|자라이|기아 라이|지아 라이|자 라이", "Đắk Lắk|Dak Lak|Đắk Lắc=닥락=다클락|닥 락|닥라크", "Đắk Nông|Dak Nong=닥농=다크농|닥 농", "Kon Tum=꼰뚬=콘툼|꼰 뚬", "Đà Lạt|Da Lat|Dalat=달랏=다랏|달라트", "Buôn Ma Thuột|Buon Ma Thuot=부온마투옷=부온마투엇|부온 마 투옷",
+    "Thanh Hóa|Thanh Hoá|Thanh Hoa=타인호아=탄호아|탄 호아|타인 호아|탄화", "Nghệ An|Nghe An=응에안=응헤안|응에 안|게안", "Hà Tĩnh|Ha Tinh=하띤=하틴|하 띤|하띵", "Quảng Bình|Quang Binh=꽝빈=광빈|꽝 빈|꽝빙", "Quảng Trị|Quang Tri=꽝찌=꽝트리|광찌|꽝 찌", "Quảng Nam|Quang Nam=꽝남=광남|꽝 남", "Quảng Ngãi|Quang Ngai=꽝응아이=꽝가이|꽝 응아이", "Quảng Ninh|Quang Ninh=꽝닌=광닌|꽝 닌|꽝닝", "Bình Định|Binh Dinh=빈딘=빈 딘|빈딩", "Phú Yên|Phu Yen=푸옌=푸 옌", "Khánh Hòa|Khánh Hoà|Khanh Hoa=카인호아=칸호아|칸 호아|카인 호아", "Ninh Thuận|Ninh Thuan=닌투언=닌투안|닌 투언", "Bình Thuận|Binh Thuan=빈투언=빈투안|빈 투언", "Nha Trang=냐짱=나트랑|나 트랑", "Phú Quốc|Phu Quoc=푸꾸옥=푸 꾸옥",
+    "Bình Dương|Binh Duong=빈즈엉=빈두옹|빈 즈엉|빈즈옹", "Bình Phước|Binh Phuoc=빈프억=빈푸옥|빈 프억|빈푸억", "Đồng Nai|Dong Nai=동나이=동 나이", "Tây Ninh|Tay Ninh=떠이닌=타이닌|떠이 닌|떠이닝", "Bà Rịa|Ba Ria=바리어=바리아|바 리아", "Vũng Tàu|Vung Tau=붕따우=붕타우|붕 따우",
+    "Bắc Giang|Bac Giang=박장=박지앙|박 장", "Bắc Kạn|Bac Kan=박깐=박칸|박 깐", "Bắc Ninh|Bac Ninh=박닌=박 닌|박닝", "Cao Bằng|Cao Bang=까오방=카오방|까오 방", "Điện Biên|Dien Bien=디엔비엔=디엔 비엔", "Hà Giang|Ha Giang=하장=하지앙|하 장", "Hà Nam|Ha Nam=하남=하 남", "Hải Dương|Hai Duong=하이즈엉=하이두옹|하이 즈엉", "Hòa Bình|Hoà Bình|Hoa Binh=호아빈=호아 빈|화빈", "Hưng Yên|Hung Yen=흥옌=훙옌|흥 옌", "Lai Châu|Lai Chau=라이쩌우=라이차우|라이 쩌우|라이짜우", "Lạng Sơn|Lang Son=랑선=랑손|랑 선|랑 손", "Lào Cai|Lao Cai=라오까이=라오카이|라오 까이", "Nam Định|Nam Dinh=남딘=남 딘|남딩", "Ninh Bình|Ninh Binh=닌빈=닌 빈|닝빈", "Phú Thọ|Phu Tho=푸토=푸 토", "Sơn La|Son La=선라=손라|손 라|선 라|썬라", "Thái Bình|Thai Binh=타이빈=타이 빈|태평", "Thái Nguyên|Thai Nguyen=타이응우옌=타이응웬|타이 응우옌|타이 응웬|타이 응유엔", "Tuyên Quang|Tuyen Quang=뚜옌꽝=투옌꽝|투옌 꽝|뚜옌 꽝|뚜엔꽝", "Vĩnh Phúc|Vinh Phuc=빈푹=빈 푹", "Yên Bái|Yen Bai=옌바이=옌 바이",
+    "Nguyễn|Nguyen=응우옌=응웬|응유엔|구엔|누엔|응우엔", "Tân Trà|Tan Tra=떤짜=탄짜|탄 짜|떤 짜|탄트라", "Mê Kông|Mekong=메콩", "Tô Lâm|To Lam=또 럼=토 람|또럼|토람|또 람", "Phạm Minh Chính|Pham Minh Chinh=팜 민 찐=팜 민 친|팜민찐|팜 민 칭"
+  ],
+  "zh": [
+    "四川|Sichuan=쓰촨=사천", "新疆|Xinjiang=신장=신강", "深圳|Shenzhen=선전=심천|센젠|셴젠", "广西|廣西|Guangxi=광시=광서", "广东|廣東|Guangdong=광둥=광동", "云南|雲南|Yunnan=윈난=운남", "内蒙古|內蒙古|Inner Mongolia=네이멍구=내몽고|내몽골", "山东|山東|Shandong=산둥=산동", "山西|Shanxi=산시=산서", "陕西|陝西|Shaanxi=산시=섬서|샨시", "河南|Henan=허난=하남", "河北|Hebei=허베이=하북", "湖南|Hunan=후난=호남", "湖北|Hubei=후베이=호북", "江苏|江蘇|Jiangsu=장쑤=강소|장수성", "江西|Jiangxi=장시=강서", "浙江|Zhejiang=저장=절강", "安徽|Anhui=안후이=안휘", "福建|Fujian=푸젠=복건|후지안", "甘肃|甘肅|Gansu=간쑤=감숙|간수성", "青海|Qinghai=칭하이=청해", "宁夏|寧夏|Ningxia=닝샤=영하", "贵州|貴州|Guizhou=구이저우=귀주", "海南|Hainan=하이난=해남", "辽宁|遼寧|Liaoning=랴오닝=요녕|요령|료녕", "吉林|Jilin=지린=길림", "黑龙江|黑龍江|Heilongjiang=헤이룽장=흑룡강", "西藏|Tibet=티베트=서장", "北京|Beijing=베이징=북경", "上海|Shanghai=상하이=상해", "天津|Tianjin=톈진=천진|텐진", "重庆|重慶|Chongqing=충칭=중경",
+    "广州|廣州|Guangzhou=광저우=광주", "成都|Chengdu=청두=성도", "武汉|武漢|Wuhan=우한=무한", "南京|Nanjing=난징=남경", "杭州|Hangzhou=항저우=항주", "苏州|蘇州|Suzhou=쑤저우=소주|수저우", "西安|Xi'an=시안=서안", "青岛|青島|Qingdao=칭다오=청도", "大连|大連|Dalian=다롄=대련|달리안", "沈阳|瀋陽|Shenyang=선양=심양", "哈尔滨|哈爾濱|Harbin=하얼빈=하르빈", "长春|長春|Changchun=창춘=장춘", "长沙|長沙|Changsha=창사=장사", "郑州|鄭州|Zhengzhou=정저우=정주", "济南|濟南|Jinan=지난=제남", "合肥|Hefei=허페이=합비", "福州|Fuzhou=푸저우=복주", "厦门|廈門|Xiamen=샤먼=하문", "昆明|Kunming=쿤밍=곤명", "南宁|南寧|Nanning=난닝=남녕", "桂林|Guilin=구이린=계림", "乌鲁木齐|烏魯木齊|Urumqi=우루무치", "宁波|寧波|Ningbo=닝보=영파", "无锡|無錫|Wuxi=우시=무석", "东莞|東莞|Dongguan=둥관=동관", "佛山|Foshan=포산=불산", "扬州|揚州|Yangzhou=양저우=양주", "宝应|寶應|Baoying=바오잉=보응", "昌江|Changjiang=창장=창강", "绵阳|綿陽|Mianyang=몐양=면양", "长江|長江|Yangtze=창장강=양쯔강|장강|양자강", "黄河|黃河=황허강=황하|황허", "拉萨|Lhasa=라싸",
+    "台东|臺東|台東|Taitung=타이둥=대동|타이동", "台北|臺北|Taipei=타이베이=타이페이", "台中|臺中|Taichung=타이중", "台南|臺南|Tainan=타이난=대남", "高雄|Kaohsiung=가오슝=고웅|카오슝", "花莲|花蓮|Hualien=화롄=화련|화리엔", "屏东|屏東|Pingtung=핑둥=병동|핑동", "云林|雲林|Yunlin=윈린=운림", "嘉义|嘉義|Chiayi=자이=가의", "彰化|Changhua=장화=창화", "南投|Nantou=난터우=남투",
+    "习近平|習近平|Xi Jinping=시진핑=습근평", "李强|Li Qiang=리창=이강", "王毅|Wang Yi=왕이", "赖清德|賴清德|Lai Ching-te=라이칭더=뢰청덕", "财新|財新|Caixin=차이신=카이신|재신", "新华社|新華社|Xinhua=신화통신=신화사", "三信|Sanxin=싼신"
+  ],
+  "ja": [
+    "高市|Takaichi=다카이치=다카시|타카이치|고시", "石破|Ishiba=이시바", "農林水産省|農水省=농림수산성=농수성|농림수산부|농림부", "農水相|農相=농림수산상=농수상|농무장관", "北海道|Hokkaido=홋카이도=북해도", "東京|Tokyo=도쿄=동경", "大阪|Osaka=오사카=대판", "新潟|Niigata=니가타=니이가타", "千葉|Chiba=지바=치바", "熊本|Kumamoto=구마모토=쿠마모토", "鹿児島|Kagoshima=가고시마=카고시마", "静岡|Shizuoka=시즈오카", "神戸|Kobe=고베=코베", "京都|Kyoto=교토=쿄토", "高知|Kochi=고치=코치", "香川|Kagawa=가가와=카가와", "金沢|Kanazawa=가나자와=카나자와", "筑波|つくば|Tsukuba=쓰쿠바=츠쿠바", "津軽|Tsugaru=쓰가루=츠가루"
+  ],
+  "id": [
+    "Surabaya=수라바야", "Jakarta=자카르타", "Bandung=반둥", "Medan=메단", "Semarang=스마랑=세마랑", "Yogyakarta|Jogja=욕야카르타=족자카르타|요그야카르타", "Makassar=마카사르", "Palembang=팔렘방", "Riau=리아우", "Jambi=잠비", "Lampung=람풍", "Bengkulu=븡쿨루=벵쿨루", "Kalimantan=칼리만탄", "Sulawesi=술라웨시", "Sumatra|Sumatera=수마트라", "Aceh=아체", "Papua=파푸아", "Merauke=메라우케", "Prabowo=프라보워", "Subianto=수비안토", "Jokowi=조코위", "Danantara=다난타라"
+  ],
+  "pt": [
+    "São Paulo|Sao Paulo=상파울루=상파울로|사웅파울루", "Rio de Janeiro=리우데자네이루=리오데자네이로", "Brasília|Brasilia=브라질리아", "Mato Grosso do Sul=마투그로수두술=마토그로소두술|마토 그로소 두 술", "Mato Grosso=마투그로수=마토그로소|마토 그로소|마토그로수", "Paraná|Parana=파라나", "Goiás|Goias=고이아스", "Minas Gerais=미나스제라이스=미나스 제라이스", "Rio Grande do Sul=히우그란지두술=리오그란데두술|리오 그란데 두 술|리우그란데두술", "Santa Catarina=산타카타리나", "Bahia=바이아=바히아", "Pará=파라", "Maranhão|Maranhao=마라냥=마라냐오", "Tocantins=토칸칭스=토칸틴스", "Rondônia|Rondonia=혼도니아=론도니아", "Piauí|Piaui=피아우이", "Santos=산투스=산토스", "Paranaguá|Paranagua=파라나과", "Curitiba=쿠리치바=쿠리티바", "Lula=룰라"
+  ],
+  "es": [
+    "Guadalajara=과달라하라", "México|Ciudad de México=멕시코", "Jalisco=할리스코", "Michoacán|Michoacan=미초아칸", "Sinaloa=시날로아", "Sonora=소노라", "Monterrey=몬테레이", "Bogotá|Bogota=보고타", "Medellín|Medellin=메데인=메델린", "Cali=칼리", "Antioquia=안티오키아", "Buenos Aires=부에노스아이레스", "Córdoba|Cordoba=코르도바", "Rosario=로사리오", "Santiago=산티아고", "Lima=리마", "Quito=키토", "Guayaquil=과야킬", "Sevilla|Seville=세비야=세빌", "Almería|Almeria=알메리아", "Murcia=무르시아", "Valencia=발렌시아", "Zaragoza=사라고사", "Sheinbaum=셰인바움", "Milei=밀레이"
+  ],
+  "fr": [
+    "Lyon=리옹=라이언", "Marseille=마르세유", "Bordeaux=보르도", "Toulouse=툴루즈", "Lille=릴", "Nantes=낭트", "Rennes=렌", "Strasbourg=스트라스부르", "Montpellier=몽펠리에", "Dijon=디종", "Reims=랭스", "Bretagne|Brittany=브르타뉴", "Normandie|Normandy=노르망디", "Bourgogne|Burgundy=부르고뉴", "Provence=프로방스", "Macron=마크롱"
+  ],
+  "th": [
+    "กรุงเทพ|Bangkok=방콕", "เชียงใหม่|Chiang Mai=치앙마이", "เชียงราย|Chiang Rai=치앙라이", "ขอนแก่น|Khon Kaen=콘깬=콘캔", "นครราชสีมา|Nakhon Ratchasima=나콘랏차시마=나콘 라차시마", "สุรินทร์|Surin=수린", "อุบลราชธานี|Ubon Ratchathani=우본랏차타니=우본 라차타니", "ภูเก็ต|Phuket=푸껫=푸켓", "พัทยา|Pattaya=파타야", "อนุทิน|Anutin=아누틴"
+  ],
+  "in": [
+    "Punjab=펀자브=푼자브|펀잡", "Haryana=하리아나", "Uttar Pradesh=우타르프라데시", "Madhya Pradesh=마디아프라데시", "Andhra Pradesh=안드라프라데시", "Telangana=텔랑가나", "Karnataka=카르나타카", "Kerala=케랄라", "Tamil Nadu=타밀나두", "Maharashtra=마하라슈트라", "Gujarat=구자라트", "Rajasthan=라자스탄", "Bihar=비하르", "West Bengal=서벵골", "Odisha=오디샤", "Assam=아삼", "Hyderabad=하이데라바드", "Bengaluru|Bangalore=벵갈루루=방갈로르", "Mumbai=뭄바이", "Kolkata=콜카타", "Chennai=첸나이", "Modi=모디"
+  ]
+}

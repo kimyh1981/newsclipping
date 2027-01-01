@@ -147,6 +147,7 @@ final class F1Text {
             "institute", "인스티튜트", "council", "카운슬", "association", "어소시에이션", "federation", "페더레이션", "union", "유니언", "alliance", "얼라이언스",
             "foundation", "파운데이션", "ministry", "미니스트리", "agency", "에이전시", "federal", "페더럴", "national", "내셔널", "royal", "로열",
             "general", "제너럴", "mil", "백만", "cr", "크로르", "bn", "십억", "mn", "백만", "vs", "대", "dr", "닥터", "mr", "미스터", "ms", "미즈", "st", "세인트",
+            "with", "위드", "to", "투", "on", "온", "in", "인", "at", "앳", "by", "바이", "farmers", "파머스", "farmer", "파머", "commodity", "커모디티", "states", "스테이츠", "sustainability", "서스테이너빌리티", "interview", "인터뷰", "challenge", "챌린지", "weather", "웨더", "voices", "보이시스", "our", "아워", "pick", "픽", "united", "유나이티드", "berhad", "버하드", "china", "차이나", "asia", "아시아", "professionals", "프로페셔널스", "spectrum", "스펙트럼", "bot", "봇", "true", "트루", "together", "투게더", "fire", "파이어", "wire", "와이어", "weaving", "위빙", "meaning", "미닝",
             "kh", "케이에이치", "mig", "미그", "su", "수호이", "fincen", "핀센", "acid", "애시드", "urea", "요소",
         };
         for (int i = 0; i < w.length; i += 2) EN_WORDS.put(w[i], w[i + 1]);
@@ -167,7 +168,7 @@ final class F1Text {
         {{"tion"}, {"SH", "V:ㅓ", "n"}}, {{"sion"}, {"j", "V:ㅓ", "n"}}, {{"ture"}, {"CH", "V:ㅓ"}}, {{"igh"}, {"V:ㅏ", "V:ㅣ"}}, {{"ough"}, {"V:ㅗ"}},
         {{"sch"}, {"s", "k"}}, {{"tch"}, {"CH"}}, {{"ch"}, {"CH"}}, {{"sh"}, {"SH"}}, {{"th"}, {"TH"}}, {{"ph"}, {"f"}}, {{"ck"}, {"k"}}, {{"qu"}, {"k", "w"}}, {{"x"}, {"k", "s"}},
         {{"ee"}, {"V:ㅣL"}}, {{"ea"}, {"V:ㅣL"}}, {{"oo"}, {"V:ㅜL"}}, {{"ou"}, {"V:ㅏ", "V:ㅜ"}}, {{"ow"}, {"V:ㅏ", "V:ㅜ"}}, {{"ai"}, {"V:ㅔ", "V:ㅣ"}},
-        {{"ei"}, {"V:ㅔ", "V:ㅣ"}}, {{"oa"}, {"V:ㅗ"}}, {{"au"}, {"V:ㅗ"}}, {{"aw"}, {"V:ㅗ"}}, {{"oi"}, {"V:ㅗ", "V:ㅣ"}}, {{"ie"}, {"V:ㅣL"}}, {{"ue"}, {"V:ㅜL"}},
+        {{"ei"}, {"V:ㅔ", "V:ㅣ"}}, {{"oa"}, {"V:ㅗ"}}, {{"au"}, {"V:ㅗ"}}, {{"aw"}, {"V:ㅗ"}}, {{"oi"}, {"V:ㅗ", "V:ㅣ"}}, {{"ie"}, {"V:ㅣL"}}, {{"ue"}, {"V:ㅜL"}}, {{"ew"}, {"V:ㅠ"}},
     };
     private static final Pattern MAGIC_E = Pattern.compile("[^aeiou][aeiou][^aeiouwxyr]e$");
     private static final Pattern LATIN_WORD = Pattern.compile("[A-Za-z][A-Za-z'’.-]*[A-Za-z]|[A-Za-z]");
