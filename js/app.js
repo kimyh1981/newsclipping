@@ -7,13 +7,14 @@
   const player = new Audio();
   player.preload = 'auto';
   let unlocked = false;
-  const RATES = [0.9, 1.0, 1.22, 1.3];
+  const RATES = [0.9, 1.0, 1.22, 1.45];
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* 저장 못 해도 동작에는 지장 없음 */ } },
   };
   let rate = Number(store.get('news.rate')) || 1.0;
-  if (rate === 1.15) rate = 1.22; // 「조금 빠르게」가 빨라졌다 (2027-01-02)
+  if (rate === 1.15) rate = 1.22; // 두 단계가 빨라졌다 (2027-01-02)
+  if (rate === 1.3) rate = 1.45;
   let queue = []; // { text, sec, el }
   let pos = 0;
   let playing = false;
