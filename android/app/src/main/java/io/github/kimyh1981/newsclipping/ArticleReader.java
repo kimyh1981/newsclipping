@@ -9,8 +9,8 @@ import java.util.regex.Pattern;
 /**
  * '전체 듣기': 폰이 그 순간 원문 기사 페이지를 열어 본문 문장만 뽑는다 (주인 결정 2026-10-18).
  * 서버는 본문을 모으거나 녹음하지 않는다 (제목·언론사·원문 링크만). 여기서 뽑은 글은 폰에서 읽고 버린다.
- * 규칙은 서버가 쓰던 본문 추출(tools/summarize.js articleText·cleanParas)을 옮기고, 화면의 군글(관련 기사·구독·공유·광고·저작권 문구·
- * 기자 이메일·사진 설명)을 더 거른다. 안드로이드에 기대지 않아 단위 테스트로 확인한다.
+ * 페이지에서 본문만 고르는 일은 ArticleBody가 하고(2027-01-02), 여기서는 옮기기(외국어)·문장 나누기·말투를 맡는다.
+ * 안드로이드에 기대지 않아 단위 테스트로 확인한다.
  */
 final class ArticleReader {
     private ArticleReader() {}
@@ -18,24 +18,10 @@ final class ArticleReader {
     /** 이보다 길면 본문이 아니라 목록·댓글이 섞였다고 보고 자른다 */
     static final int MAX_CHARS = 20000; // 6,000자에서 긴 분석 기사 뒷부분이 잘렸다 (팜인사이트 8천 자, 2026-10-27). 넘으면 문단 경계에서 자른다
 
-    private static final Pattern DROP_BLOCKS = Pattern.compile("(?is)<(script|style|noscript|svg|iframe|form|nav|footer|header|aside|figcaption|button|select)[\\s>].*?</\\1>");
-    private static final Pattern PARA = Pattern.compile("(?is)<p[\\s>].*?</p>");
-    private static final Pattern NAVER_BODY = Pattern.compile("(?is)<article[^>]*id=\"dic_area\"[^>]*>(.*?)</article>");
-    private static final Pattern ARTICLE = Pattern.compile("(?is)<article[\\s>].*?</article>");
-    private static final Pattern META_DESC = Pattern.compile("(?i)<meta[^>]+(?:property=\"og:description\"|name=\"description\")[^>]+content=\"([^\"]+)\"");
-
-    /** 화면 군글: 이런 말이 든 문단은 본문이 아니다 (10/18 실제 기사 32곳 점검에서 나온 것 포함: 챗봇 위젯, 영어 사이트 홍보, 연락처) */
-    private static final Pattern JUNK = Pattern.compile("(?i)(무단\\s*전재|재배포\\s*금지|저작권자|copyright|ⓒ|©|all rights reserved"
-            + "|관련\\s*기사|많이\\s*본|인기\\s*기사|추천\\s*기사|이\\s*시각|구독|좋아요|댓글|기사\\s*제보|제보하기|광고\\s*문의|글자\\s*크기|공유하기"
-            + "|카카오톡|페이스북|트위터|URL\\s*복사|링크\\s*복사|앱\\s*다운|로그인|회원가입|▶|☞|△|▲\\s*사진|사진\\s*=|사진\\s*제공|그래픽\\s*=)"
-            + "|궁금한\\s*점|대답해\\s*드릴게요|손실\\s*책임|투자\\s*판단|AI\\s*요약|요약\\s*정보"
-            + "|subscribe|newsletter|sign\\s*up|save\\s*up\\s*to|advertisement|cookie|follow\\s*us|share\\s*this|read\\s*more|related\\s*:|getty\\s*images"
-            + "|e-?mail\\s*:|\\bfax\\b|\\btel\\.|điện\\s*thoại|ghi\\s*rõ\\s*nguồn|<\\s*/?[a-zA-Z]|data-src|class=|src="); // 태그 흔적만 (영화 <기생충> 같은 꺾쇠는 본문)
-
     /** 원문 주소 → 읽을 문장들 (네트워크를 쓰므로 화면 밖 스레드에서). 외국어 기사는 우리말로 옮겨 읽는다 (제목처럼) */
     static List<List<String>> read(String url) throws Exception {
         String text = text(Extras.get(url, 15000)); // 늦는 사이트도 기다린다 (YTN 8초 초과, 10/18 점검)
-        if (foreign(text)) text = translate(text);
+        if (foreign(text)) text = translate(plainUnits(text));
         return spoken(paragraphs(text));
     }
 
@@ -45,7 +31,7 @@ final class ArticleReader {
         String last = "";
         if (text == null) return out;
         for (String p : text.split("\n")) {
-            if (!keep(p, true)) continue;
+            if (!keep(p)) continue;
             List<String> s = new ArrayList<>();
             for (String x : split(p)) {
                 if (x.equals(last)) continue; // 문단을 넘어 같은 문장이 되풀이되면 한 번만
@@ -82,6 +68,7 @@ final class ArticleReader {
         String v;
         if (c == '는' && !head.isEmpty()) v = head + "습니다"; // 먹는다 → 먹습니다
         else if (c == '니' && head.endsWith("아")) v = head + "닙니다";
+        else if (c == '째') v = head + "째입니다"; // 2년째다
         else if (k == 'ㄴ' || k == ' ' || k == 'ㄹ') v = head + withCoda(c, 'ㅂ') + "니다"; // 한다 합니다, 크다 큽니다, 것이다 것입니다
         else v = head + c + "습니다"; // 했다 했습니다
         return v + m.group(2);
@@ -128,6 +115,49 @@ final class ArticleReader {
         return letters >= 40 && hangul * 10 < letters * 3;
     }
 
+    // ---- 번역기에 넣기 전에 인도식 수·단위를 흔한 꼴로 (tools/units.js와 같은 규칙, tests/fixtures/units.json) ----
+    private static final String NUM = "(\\d[\\d,]*(?:\\.\\d+)?)";
+    private static final Pattern LAKH = Pattern.compile("(?i)" + NUM + "[\\s-]*(lakh crore|lakhs?|lacs?|crores?)(?![A-Za-z0-9_])");
+    private static final Pattern INDIAN = Pattern.compile("(?<![\\d,.])\\d{1,2}(?:,\\d{2})+,\\d{3}(?![\\d,])");
+    private static final Pattern QUINTAL = Pattern.compile("(?i)" + NUM + "[\\s-]*quintals?(?![A-Za-z0-9_])");
+
+    private static double num(String s) { return Double.parseDouble(s.replace(",", "")); }
+    private static String grouped(double n) { return String.format(java.util.Locale.ROOT, "%,d", Math.round(n)); }
+    private static String amount(double n) {
+        double[] u = {1e12, 1e9, 1e6};
+        String[] w = {" trillion", " billion", " million"};
+        for (int i = 0; i < 3; i++) if (n >= u[i]) {
+            double x = Math.round(n / u[i] * 100) / 100.0;
+            return (x == Math.rint(x) ? String.valueOf((long) x) : String.valueOf(x)) + w[i];
+        }
+        return grouped(n);
+    }
+
+    /** 무료 번역기는 'quintal'을 '5분'으로, 'crore'를 열 배 틀리게 옮겼고, 'Dr.'의 점에서 문장을 끊었다 (2027-01-02) */
+    static String plainUnits(String s) {
+        s = s.replaceAll("(?<![A-Za-z0-9_])(Rs|Rp)\\.\\s?(?=\\d)", "$1 ");
+        Matcher m = LAKH.matcher(s);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            String u = m.group(2).toLowerCase(java.util.Locale.ROOT);
+            m.appendReplacement(b, amount(num(m.group(1)) * (u.contains(" ") ? 1e12 : u.startsWith("c") ? 1e7 : 1e5)));
+        }
+        m.appendTail(b);
+        m = INDIAN.matcher(b.toString());
+        b = new StringBuffer();
+        while (m.find()) m.appendReplacement(b, grouped(num(m.group())));
+        m.appendTail(b);
+        m = QUINTAL.matcher(b.toString());
+        b = new StringBuffer();
+        while (m.find()) m.appendReplacement(b, grouped(num(m.group(1)) * 100) + " kg");
+        m.appendTail(b);
+        return b.toString()
+                .replaceAll("(?i)\\s*/\\s?(?:quintal|qtl)(?![A-Za-z0-9_])", " per 100 kg").replaceAll("(?i)(?<![A-Za-z0-9_])(?:per|an?)\\s+(?:quintal|qtl)(?![A-Za-z0-9_])", "per 100 kg")
+                .replaceAll("(?<![A-Za-z0-9_])(Mr|Mrs|Ms|Dr|Prof|Gen|Sen|Rep|Gov|Smt|Shri|St)\\.(?=\\s[A-Z])", "$1")
+                .replaceAll("(?<![A-Za-z0-9_])No\\.\\s?(?=\\d)", "No ")
+                .replaceAll("(?<![A-Za-z0-9_])(Inc|Ltd|Co|Corp)\\.(?=,|\\s[a-z])", "$1");
+    }
+
     /** 문단을 모아 1,500자씩 무료 구글 번역(gtx)으로 옮긴다. 못 옮긴 덩어리는 버린다 (외국어를 한국어 목소리로 읽지 않게) */
     static String translate(String text) {
         StringBuilder out = new StringBuilder(), chunk = new StringBuilder();
@@ -161,70 +191,16 @@ final class ArticleReader {
         return all;
     }
 
-    /** 본문 문단 (줄마다 한 문단). 서버 articleText와 같은 순서: 네이버 본문 → article 안 p → 페이지 p → 기사 요약 */
+    /** 본문 문단 (줄마다 한 문단). 본문 고르기·군글 거르기는 ArticleBody */
     static String text(String html) {
-        String clean = DROP_BLOCKS.matcher(entities(html)).replaceAll(" ");
-        Matcher dic = NAVER_BODY.matcher(clean);
-        if (dic.find()) {
-            String lines = dic.group(1).replaceAll("(?is)<em class=\"img_desc\".*?</em>", " ").replaceAll("(?i)<br\\s*/?>|</(?:p|div)>", "\n");
-            StringBuilder out = new StringBuilder();
-            for (String t : lines.split("\n")) {
-                String p = Extras.clean(t);
-                if (keep(p, true)) out.append(p).append('\n');
-            }
-            if (out.length() >= 60) return cap(out.toString());
-        }
-        Matcher art = ARTICLE.matcher(clean);
-        String text = art.find() ? paras(art.group(), true) : "";
-        if (text.length() < 80) text = paras(clean, false); // 짧은 기사(두세 문단)도 본문으로 읽는다
-        if (text.length() < 80) {
-            Matcher m = META_DESC.matcher(clean);
-            text = m.find() ? Extras.clean(m.group(1)) : "";
-            if (!keep(text)) text = "";
-        }
-        return cap(text);
-    }
-
-    private static String paras(String scope, boolean body) {
         StringBuilder out = new StringBuilder();
-        Matcher m = PARA.matcher(scope);
-        while (m.find()) {
-            String p = Extras.clean(m.group().replaceAll("(?i)<br\\s*/?>", " "));
-            if (keep(p, body)) out.append(p).append('\n');
-        }
-        return out.toString();
+        for (String p : ArticleBody.read(html)) out.append(p).append('\n');
+        return cap(out.toString());
     }
 
-    /** 본문 문단인가: 너무 짧거나(메뉴·단추), 군글이면 버린다. 머리말·기자 이름·이메일·주소는 지운 뒤 판단 */
-    static boolean keep(String p) {
-        return keep(p, false);
-    }
-
-    /** 본문 안(body)에서는 40자보다 짧아도 '…다.'처럼 문장으로 끝나면 읽는다 ('고랭지 무는 … 왔다.'가 빠졌다, 2026-10-27) */
-    static boolean keep(String p, boolean body) {
-        String t = tidy(p);
-        if (JUNK.matcher(t).find()) return false;
-        return t.length() >= 40 || body && t.length() >= 10 && SENTENCE_END.matcher(t).find();
-    }
-
-    private static final Pattern SENTENCE_END = Pattern.compile("[가-힣][.?!]['\"’”]?$");
-
-    /** 문단 앞뒤 군말을 지운다: [서울=뉴시스], (사진=연합뉴스), 홍길동 기자 =, 이메일, 주소 (서버 cleanParas와 같은 규칙) */
-    static String tidy(String p) {
-        return p.replaceAll("^.*?사업자\\s*등록\\s*번호\\s*[\\d-]+\\s*", "") // 사이트 바닥글(주소·사업자번호)이 첫 문단에 붙은 것
-                .replaceAll("^\\s*[\\[(【][^\\])】]{1,200}[\\])】]\\s*", "") // [서울=뉴시스], [이 기사에 나온 스타트업에 대한 … 볼 수 있습니다]
-                .replaceAll("^[가-힣]{2,4}\\s*(?:기자|특파원|객원기자)\\s*=?\\s*", "")
-                .replaceAll("[A-Za-z0-9_.+-]+@[A-Za-z0-9_-]+\\.[A-Za-z0-9_.]+", "")
-                .replaceAll("\\([^)]{0,30}(?:사진|제공|=)[^)]{0,30}\\)", "")
-                .replaceAll("https?://\\S+", "")
-                .trim();
-    }
-
-    /** Extras.clean이 모르는 이름 붙은 기호: 따옴표·가운뎃점·말줄임 */
-    static String entities(String s) {
-        return s.replace("&lsquo;", "'").replace("&rsquo;", "'").replace("&ldquo;", "\"").replace("&rdquo;", "\"")
-                .replace("&middot;", "·").replace("&hellip;", "…").replace("&ndash;", "-").replace("&mdash;", "-").replace("&bull;", " ");
-    }
+    /** 본문 문단인가: 날짜·기자 이름·사진 설명 같은 군글이면 버린다. 짧아도 '…다.'처럼 끝나면 읽는다 */
+    static boolean keep(String p) { return ArticleBody.keep(p, true); }
+    static String tidy(String p) { return ArticleBody.tidy(p); }
 
     private static String cap(String text) {
         if (text.length() <= MAX_CHARS) return text;
@@ -240,6 +216,9 @@ final class ArticleReader {
     private static final Pattern GLOSS = Pattern.compile("(?<![A-Za-z])([A-Z]{2,6})\\s?\\(([가-힣]{3,15}(?: [가-힣]{2,8})?)\\)(으로|로|을|를|은|는|과|와|이(?![가-힣])|가(?![가-힣]))?");
     /** 이런 말이 든 괄호는 풀이가 아니라 덧붙임이다 (GDP(명목 기준)) */
     private static final Pattern NOT_GLOSS = Pattern.compile("기준|대비|명목|실질|잠정|추정|예상|전년|전월|포함|제외|단위|평균|누적|이하|이상|미만|초과");
+
+    /** '사진은 2일 서울 시내 식당 앞에 걸린 메뉴판.': 사진 설명 */
+    private static final Pattern PHOTO_LINE = Pattern.compile("^사진은 .*[^다요까]\\.?$");
 
     static String gloss(String s) {
         Matcher m = GLOSS.matcher(s);
@@ -257,7 +236,7 @@ final class ArticleReader {
         List<String> out = new ArrayList<>();
         if (text == null || text.trim().isEmpty()) return out;
         StringBuilder all = new StringBuilder();
-        for (String p : text.split("\n")) if (keep(p, true)) all.append(tidy(p)).append(' ');
+        for (String p : text.split("\n")) if (keep(p)) all.append(tidy(p)).append(' ');
         // 가운뎃점 닮은 기호는 NFKC 전에 ·로: NFKC가 ㆍ를 옛 한글 자모로 바꿔 소리에서 지워졌다 ('9ㆍ11'을 '구십일'로, 2026-10-27)
         String s = Normalizer.normalize(all.toString().replaceAll("[ㆍᆞ‧⋅・･∙]", "·"), Normalizer.Form.NFKC);
         s = s.replaceAll("\\s*(?:[가-힣]{3}\\s+){0,2}[가-힣]{2,4}\\s*(?:기자|특파원|객원기자)\\s*=\\s*", ". "); // 부제 … 홍길동 기자 = 본문 → 부제. 본문
@@ -291,7 +270,7 @@ final class ArticleReader {
             // 큰따옴표가 홀수면(여러 문장 인용이 마침표에서 잘림) 이 문장의 큰따옴표를 모두 지운다: 자막이 깨지고 쉼이 엉뚱해진다
             if (x.replaceAll("[^\"“”]", "").length() % 2 == 1) x = x.replaceAll("[\"“”]", "").trim();
             x = x.replaceAll("^[가-힣]{2,4}\\s*(?:기자|특파원)\\s+(?=\\S)", ""); // 문장 앞 '고봉준 기자 프로야구…'
-            if (!x.matches(".*[가-힣a-zA-Z0-9]{2}.*")) continue;
+            if (!x.matches(".*[가-힣a-zA-Z0-9]{2}.*") || ArticleBody.onlyDate(x) || PHOTO_LINE.matcher(x).find()) continue; // 사진 설명에 붙은 '2026.01.02.' (뉴스핌)
             x = x.matches(".*[.?!][\"”]?$") ? x : x + ".";
             if (!out.isEmpty() && out.get(out.size() - 1).equals(x)) continue; // 같은 문장이 잇따르면 한 번만 (요약문 반복)
             out.add(x);

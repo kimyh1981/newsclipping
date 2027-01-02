@@ -181,7 +181,7 @@ final class Prefs {
     void setCrashSeen(long t) { p.edit().putLong("crashSeen", t).apply(); }
 
     /** 말 빠르기, 보통 = 100 */
-    int rate() { return p.getInt("rate", 100); }
+    int rate() { int r = p.getInt("rate", 100); return r == 115 ? 122 : r; } // 「조금 빠르게」가 1.15배에서 1.22배로 (2027-01-02)
     void setRate(int rate) { p.edit().putInt("rate", rate).apply(); }
 
     /** 차에서 자동으로 읽기 시작하면 자막 화면(지금 읽는 헤드라인, 터치하면 전체 듣기)을 띄운다 */

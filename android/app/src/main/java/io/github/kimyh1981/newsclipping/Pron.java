@@ -35,7 +35,7 @@ final class Pron {
         {"산업용", "산업뇽", ""}, {"가정용", "가정뇽", ""}, {"상업용", "상업뇽", ""}, {"몇 월", "며둴", ""}, {"맛없", "마덥", ""}, {"겉옷", "거돋", ""}, {"헛웃음", "허두슴", ""}, {"값어치", "가버치", ""},
     };
     /** '세 대가 부딪쳤다'의 대가는 값 가(價)가 아니다: 고유어 수 바로 뒤의 '대'로 시작하는 말은 두지 않는다 */
-    private static final String AFTER_COUNT = "(?<!(?:한|두|세|네|섯|곱|덟|홉|열|무|물|른|흔|쉰|순|든))";
+    private static final String AFTER_COUNT = "(?<!(?:한|두|세|네|섯|곱|덟|홉|열|무|물|른|흔|쉰|순|든|십|백|천|십만|백만|천만))";
     private static final Pattern[] WORD_RES = new Pattern[WORDS.length];
     static {
         for (int i = 0; i < WORDS.length; i++) {
@@ -114,6 +114,50 @@ final class Pron {
         "Kw\t킬로와트\t0\t\nMJ\t메가줄\t0\t\nMM\t밀리미터\t0\t\nMT\t톤\t0\t\nMb\t메가비트\t0\t\nMt\t메가톤\t0\t\nNm\t뉴턴미터\t0\t\nPB\t페타바이트\t0\t\nPa\t파스칼\t0\t\nSv\t시버트\t0\t\nTW\t테라와트\t0\t\nTb\t테라비트\t0\t\nWh\t와트시\t0\t\nZB\t제타바이트\t0\t\nac\t에이커\t0\t\nbu\t부셸\t0\t\ncc\t시시\t0\t\ncm\t센티미터\t1\t\ndB\t데시벨\t0\t\ndL\t데시리터\t0\t\nft\t피트\t0\t\nha\t헥타르\t1\t\nhp\t마력\t0\t\nhr\t시간\t0\t\nkA\t킬로암페어\t0\t\nkB\t킬로바이트\t0\t\nkJ\t킬로줄\t0\t\nkL\t킬로리터\t0\t\nkN\t킬로뉴턴\t0\t\nkV\t킬로볼트\t0\t\nkg\t킬로그램\t1\t\nkm\t킬로미터\t1\t\nkΩ\t킬로옴\t0\t\nlb\t파운드\t0\t\nm3\t세제곱미터\t0\t\nmA\t밀리암페어\t0\t\nmV\t밀리볼트\t0\t\nmW\t밀리와트\t0\t\nmi\t마일\t0\t\nmm\t밀리미터\t1\t\nms\t밀리초\t0\t\nm³\t세제곱미터\t0\t\nng\t나노그램\t0\t\nnm\t나노미터\t0\t\nns\t나노초\t0\t\noz\t온스\t1\t\ntf\t톤포스\t0\t\nyd\t야드\t0\t\n°F\t도\t0\t화씨\nµg\t마이크로그램\t0\t\nµm\t마이크로미터\t0\t\nµs\t마이크로초\t0\t\nμL\t마이크로리터\t0\t\nμm\t마이크로미터\t0\t\nμs\t마이크로초\t0\t\nV\t볼트\t0\t\nW\t와트\t0\t\nl\t리터\t0\t\nÅ\t옹스트롬\t0\t\nΩ\t옴\t0\t\n℉\t도\t0\t화씨\n㎃\t밀리암페어\t0\t\n㎅\t킬로바이트\t0\t\n㎆\t메가바이트\t0\t\n㎇\t기가바이트\t0\t\n㎈\t칼로리\t0\t\n㎉\t킬로칼로리\t0\t\n㎎\t밀리그램\t0\t\n㎐\t헤르츠\t0\t\n㎑\t킬로헤르츠\t0\t\n㎒\t메가헤르츠\t0\t\n㎓\t기가헤르츠\t0\t\n㎖\t밀리리터\t0\t\n㎗\t데시리터\t0\t\n㎘\t킬로리터\t0\t\n㎚\t나노미터\t0\t\n㎛\t마이크로미터\t0\t\n㎟\t제곱밀리미터\t0\t\n㎠\t제곱센티미터\t0\t\n㎤\t세제곱센티미터\t0\t\n㎥\t세제곱미터\t0\t\n㎧\t미터\t0\t초속\n㎩\t파스칼\t0\t\n㎪\t킬로파스칼\t0\t\n㎫\t메가파스칼\t0\t\n㎱\t나노초\t0\t\n㎲\t마이크로초\t0\t\n㎳\t밀리초\t0\t\n㎸\t킬로볼트\t0\t\n㎽\t밀리와트\t0\t\n㏃\t베크렐\t0\t\n㏄\t시시\t0\t\n㏈\t데시벨\t0\t\n㏋\t마력\t0\t\n㏙\t피피엠\t0\t\n㏜\t시버트\t0\t",
     };
     private static final String[][] DICT_WORDS = rows(DICT_WORDS_SRC, 2), DICT_UNITS = rows(DICT_UNITS_SRC, 4);
+    /** 숫자·기호 바꿈 (data/pron-rules.json) */
+    private static final String[][] RULES = {
+        {"㈜|\\(주\\)|㈔|\\(사\\)(?=[가-힣])", ""},
+        {"[①-⑳➀-➓❶-❿]\\s?", " "},
+        {"‥", "…"},
+        {"\\.{2,}(?=[\\d'\"‘“])", "… "},
+        {"＜", "<"},
+        {"＞", ">"},
+        {"(?<![\\d,.])(\\d{1,2}),(\\d{2}),(\\d{2}),(\\d{3})(?![\\d,])", "$1$2$3$4"},
+        {"(?<![\\d,.])(\\d{1,2}),(\\d{2}),(\\d{3})(?![\\d,])", "$1$2$3"},
+        {"((?:19|20)\\d{2})\\s?[./-]\\s?0?(\\d{1,2})\\s?[./-]\\s?0?(\\d{1,2})(?!\\d)\\.?", "$1년 $2월 $3일"},
+        {"((?:19|20)\\d{2})\\.0([1-9])(?![\\d.]|\\s?[%가-힣A-Za-z])", "$1년 $2월"},
+        {"(?<![\\d.,:])0([1-9])(?=(?:월|일|시|분)(?![가-힣]{2}))", "$1"},
+        {"(\\d)\\s?¢", "$1 센트"},
+        {"(\\d)\\s?(%p|%포인트|%|℃|㎏|kg|ha|km|톤|만|억|조)\\s?[-–]\\s?(?=\\d)", "$1$2에서 "},
+        {"(\\d[\\d,.]*\\s?[만억조천]?\\s?(?:원|달러|톤|명|%)?)\\s?~\\s?(\\d[\\d,.]*\\s?[만억조천]?\\s?(?:원|달러|톤|명|%)?)\\s?에서\\s?(\\d[\\d,.]*\\s?[만억조천]?\\s?(?:원|달러|톤|명|%)?)\\s?~\\s?(?=\\d)", "$1 내지 $2에서 $3 내지 "},
+        {"(\\d[\\d,]*(?:\\.\\d+)?\\s?(?:[조억만천]+\\s?)?(?:%|원|달러|유로|위안|엔|루피|루피아|동|톤|t|kg|㎏|L|리터|명|대|건|개))\\s?/\\s?(?:년|연)(?![가-힣]{2})", "연 $1"},
+        {"(\\d[\\d,]*(?:\\.\\d+)?\\s?(?:[조억만천]+\\s?)?(?:%|원|달러|유로|위안|엔|루피|루피아|동|톤|t|kg|㎏|L|리터|명|대|건|개))\\s?/\\s?일(?![가-힣]{2})", "하루 $1"},
+        {"(\\d[\\d,]*(?:\\.\\d+)?\\s?(?:[조억만천]+\\s?)?(?:%|원|달러|유로|위안|엔|루피|루피아|동|톤|t|kg|㎏|L|리터|명|대|건|개))\\s?/\\s?월(?![가-힣]{2})", "월 $1"},
+        {"(\\d[\\d,]*(?:\\.\\d+)?\\s?(?:[조억만천]+\\s?)?(?:%|원|달러|유로|위안|엔|루피|루피아|동|톤|t|kg|㎏|L|리터))\\s?/\\s?(시간|마리|포대|포|병|개|평|건|대)(?![가-힣]{2})", "$2당 $1"},
+        {"(\\d[\\d,]*(?:\\.\\d+)?\\s?(?:[조억만천]+\\s?)?(?:%|원|달러|유로|위안|엔|루피|루피아|동|톤|t|kg|㎏|L|리터))\\s?/\\s?10\\s?a(?![A-Za-z가-힣]{2})", "10아르당 $1"},
+        {"(?<![A-Za-z])((?:IS|ISO|IEC|KS|EN|BS|ASTM)(?:[ /-]?[A-Z]{1,3})?[ -]?\\d[\\d-]*):(?=(?:19|20)\\d{2})", "$1, "},
+        {"(?<![A-Za-z0-9])([A-Z])-([1-9])-([1-9])(?![\\d-])", "{abc1}{en2} {en3}"},
+        {"(?<![A-Za-z0-9.])([A-Z]{1,3})([24])([A-Z]{1,3})(?![A-Za-z0-9])", "{abc1}{en2}{abc3}"},
+        {"(?<![\\d+])1\\+\\+(?![\\d+])", "투플러스"},
+        {"(?<![\\d+])1\\+(?=\\s?(?:등급|한우|급))", "원플러스"},
+        {"(?<![\\d+])1\\s?\\+\\s?1(?!\\d|\\s?=)", "원 플러스 원"},
+        {"(?<![\\d+])2\\s?\\+\\s?1(?=\\s?(?:행사|증정|상품|할인|이벤트))", "투 플러스 원"},
+        {"(\\d)\\s?\\+\\s?(?=[\\dNnα])", "$1 플러스 "},
+        {"α", "알파"},
+        {"(?<![A-Za-z])FY\\s?((?:19|20)\\d{2})[-–/](\\d{2})(?!\\d)", "$1 $2 회계연도"},
+        {"(?<![A-Za-z])FY\\s?'?(\\d{2}|(?:19|20)\\d{2})(?!\\d)(?:년(?!도)|년도)?", "$1 회계연도"},
+        {"((?:19|20)\\d{2})[-–/](\\d{2})(?=\\s?(?:시즌|회계연도|학년도|년도|마케팅연도|양곡연도))", "$1 $2"},
+        {"((?:19|20)\\d{2})\\s?[~-]\\s?((?:19|20)\\d{2})(학년도|년도|시즌|회계연도)", "{sino1}에서 {sino2} $3"},
+        {"(?<![\\d.,])(\\d)\\s?[xX×]\\s?(\\d)(?=\\s?(?:근무|휴무|농구))", "$1 대 $2"},
+        {"(?<![A-Za-z\\d.,])(\\d{1,5})\\s?[xX]\\s?(?=\\d)", "$1 곱하기 "},
+        {"(그록|제미나이|소넷|오퍼스|하이쿠|페이블|큐원|딥시크|윈도|플레이스테이션|아이폰|스위치|타입|레벨|시즌|파트|챕터|Grok|Gemini|Sonnet|Opus|Haiku|Fable|Qwen|Windows|PlayStation|iPhone|Level|Season|Part)\\s([1-9])(?![\\d.,~-]\\d|\\d|\\s?(?:개|명|대|월|년|일|위|번|차|%|배|곳|세|시|종|회|분|만|억|천|단계|주))", "$1 {en2}"},
+        {"(?<![\\d.,월~-])(?<!월 )(?=1\\s?[~-]\\s?2|2\\s?[~-]\\s?3|3\\s?[~-]\\s?4|4\\s?[~-]\\s?5|5\\s?[~-]\\s?6|6\\s?[~-]\\s?7|7\\s?[~-]\\s?8|8\\s?[~-]\\s?9)([1-9])\\s?[~-]\\s?([2-9])\\s?(년(?!대|생|형|산|도|월)|주(?!년|차|일|자|택|식|요)|개월|분(?!기|의|야)|초(?!등|기)|회(?!차|의|사)|일(?=\\s?(?:간|동안|정도|만에|안에|내|뒤|후|쯤|가량|마다|이내)))", "{sino1}{sino2} $3"},
+        {"((?:원전|원자로|발전기|터빈|미사일|드론|무인기|헬기|전투기|항공기|비행기|위성|로켓|발사대|보일러|고로|승강기|엘리베이터|크레인|충전기|저장탱크|탱크|고분|무덤|SMR)[가-힣]{0,2}[ ,]{1,2}(?:[가-힣]{1,4} ){0,2})(?<!제)([1-9]\\d?)기(?![가-힣]*생|압|술|관|준|존|업|록)", "$1{nat2} 기"},
+        {"(?<![\\d.,제])([1-9]\\d?)기(?=(?:의|를)?\\s?(?:원전|원자로|미사일|탄도미사일|드론|무인기|위성|풍력|가스터빈|발전기|발사대)(?![가-힣]*(?:사업|계획)))", "{nat1} 기"},
+        {"((?:전투기|드론|버스|차량|트랙터|헬기|전차|장갑차|자주포|트럭|택시|승용차|항공기|여객기|콤바인|이앙기|로봇|서버|충전기|카메라|KF-21|F-\\d{2}[A-Z]?|K[29][A-Z]?)[가-힣]{0,2} )(\\d{0,2}0)대(?![가-힣]*(?:남|여|운전|청|직))", "$1$2 대"},
+        {"(?<![\\d.,])(\\d{1,3})번(?=\\s?(?:주간|주간고속|고속|연방)\\s?(?:고속)?(?:도로|하이웨이))", "{sino1} 번"},
+        {"(\\d)점(?=[^가-힣]|[을를이가은는도만에의과]|차)", "$1 점"},
+    };
     // </사전>
     /** 사전 글 덩이('쓴 글\t소리' 줄들)를 표로 */
     private static String[][] rows(String[] src, int n) {
@@ -221,7 +265,7 @@ final class Pron {
         if (text == null || text.isEmpty()) return text;
         String s = symbols(latin(numbers(LATIN_PAREN.matcher(text).replaceAll("$1"))));
         for (int i = 0; i < WORDS.length; i++) s = WORD_RES[i].matcher(s).replaceAll("$1" + Matcher.quoteReplacement(WORDS[i][1]));
-        s = adnominal(s);
+        s = adnominal(s.replace("\u2060", ""));
         s = stations(s);
         return pauses(s);
     }
@@ -359,11 +403,11 @@ final class Pron {
     }
     // 안드로이드의 \\w·\\b는 한글도 낱말 글자로 쳐서 '제3차', '아이폰17'의 숫자를 놓쳤다: 영문·숫자를 직접 적는다 (2027-01-02)
     private static final Pattern NUM = Pattern.compile("(?<![A-Za-z0-9_.-])(?:(?<![^\\s(])(-))?(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.(\\d+))?(?:\\s*(" + UNIT + ")(?![A-Za-z])|(?!\\.?\\d)(?![A-Za-z]))");
-    private static final String COUNTER = "번째|시간|군데|차례|켤레|송이|그루|마리|가지|사람|그릇|자루|봉지|포기|마디|끼(?!리)|개(?!월|국|사|년|소|항|교|층|조)|명|살|곳|달(?!러)|가구|바퀴|병(?!원|사|력|역|합|행|충|실|무|상|동|과|장|균)"
-        + "|권(?!리|한|역|고|자|위)|잔(?!액|고|여)|벌(?!금|써|어)|채(?!권)|척|통(?!화|신|계|합|과|령)|장(?!관|기|애|면)|배(?!럴)"
-        + "|번(?!째|지|호|길)(?!\\s?(?:출구|국도|지방도|도로|버스|타자|홀|게이트|트랙|채널|레인|환자|확진자|후보))";
+    private static final String COUNTER = "번째|시간|군데|차례|켤레|송이|그루|마리|가지|사람|그릇|자루|봉지|포기|마디|끼(?!리)|개(?!월|국|사|년|소|항|교|층|조)|명|살|곳|달(?!러)|가구|바퀴|병(?!원|사|력|역|합|행|충|실|무|상|동|과|장|균)|권(?!리|한|역|고|자|위)|잔(?!액|고|여)|벌(?!금|써|어)|채(?!권)|척|통(?!화|신|계|합|과|령)|장(?!관|기"
+        + "|애|면)|배(?!럴)|발(?=[을이의은로만도씩]?(?:[\\s,.]|$))|편(?=[을이의은만도씩과]?(?:[\\s,.]|$))|쌍(?!둥|방|용)|골(?=[을이의은로만도씩차]?(?:[\\s,.]|$))|칸(?!막|쿤)|컵(?!대|라|스)|농가|건(?!설|물|강|축|전|조|지|너|네|반|초|립|국|배|달|폐|평|어|담|의(?:안|서|문|했|하|사))|번(?!째"
+        + "|지|호|길)(?!\\s?(?:출구|국도|지방도|도로|버스|타자|홀|게이트|트랙|채널|레인|환자|확진자|후보))";
     // 한자어로 읽은 숫자 뒤에 띄울 세는 말. 시·분도 띄운다: 십오 시 삼십 분 (js/pron.js와 같게, 2026-11-23). 삼분의 일·일분기는 그대로
-    private static final Pattern SPACE_BEFORE = Pattern.compile("(?:" + COUNTER + "|원|건|톤|명|곳|회|분(?![의기야석류리노양산할배자위단열쟁란해포업비사신명담출권교과수모진광점당화])|시(?!간|장|즌|청|민|군|의회|의원|도|정|각|점|대|공|설|리즈)|헥타르|킬로그램|킬로미터|미터|리터|에이커|배럴|그램)"); // 한글로 쓴 단위도 띄운다 (2026-11-27)
+    private static final Pattern SPACE_BEFORE = Pattern.compile("(?:" + COUNTER + "|원|건|톤|명|곳|회|팀|석(?!유|탄|방|사|굴)|두(?![가-힣]{2}|번|배)|종(?!목|료|류|합|사|자|교|전|일|가|결|편|속|로|점)|센트|마일|점|배(?!럴|당|추|달|송|급|터|구)|분(?![의기야석류리노양산할배자위단열쟁란해포업비사신명담출권교과수모진광점당화])|시(?!간|장|즌|청|민|군|의회|의원|도|정|각|점|대|공|설|리즈)|헥타르|킬로그램|킬로미터|미터|리터|에이커|배럴|그램)"); // 한글로 쓴 단위도 띄운다 (2026-11-27)
     private static final Pattern NATIVE = Pattern.compile("^\\s?(?:" + COUNTER + ")");
     private static final Pattern DAE = Pattern.compile("^\\s?대(?=[가를의는도만와씩로에]|\\s(?:이상|이하|가량|정도|씩|분)|[,.?!]|$)");
     private static final Pattern CLOCK = Pattern.compile("^\\s?시(?!간|장|즌|청|민|군|의회|의원|도|정|각|점|대|공|설|리즈)");
@@ -454,8 +498,10 @@ final class Pron {
         StringBuilder signs = new StringBuilder();
         for (String k : sk) signs.append(Pattern.quote(k)).append('|');
         signs.append('¥');
-        CASH = Pattern.compile("(?<![A-Za-z])(" + signs + ")\\s?(" + NUMBER + ")(?:\\s?(" + any + ")(?![A-Za-z]))?(?:\\s?[-–~]\\s?(?:" + signs + ")?\\s?(" + NUMBER + ")(?:\\s?(" + any
-                + ")(?![A-Za-z]))?)?(\\s?[조억만천])?(?:\\s?/\\s?(" + UNIT + "|" + GOODS + ")(?![A-Za-z]))?");
+        StringBuilder codes = new StringBuilder();
+        for (String[] m : MONEY_CODES) codes.append('|').append(m[0]);
+        CASH = Pattern.compile("(?<![A-Za-z])(" + signs + codes + ")\\s?(" + NUMBER + ")(?:\\s?(" + any + ")(?![A-Za-z]))?(?:\\s?[-–~]\\s?(?:" + signs + ")?\\s?(" + NUMBER + ")(?:\\s?(" + any
+                + ")(?![A-Za-z]))?)?(\\s?[조억만천])?(?:\\s?/\\s?(" + UNIT + "|" + GOODS + ")(?![A-Za-z]))?" + JOSA);
         SCALED = Pattern.compile("(?<![\\d.,A-Za-z])(" + NUMBER + ")\\s?(" + word + ")(?![A-Za-z])");
     }
     private static final Pattern INDIA = Pattern.compile("(루피\\s?)?(" + NUMBER + ")\\s?(라크\\s?크로(?:르|레|어)|크로(?:르|레|어)|라크(?=\\s|$|[,.]|루피)|(?:lakh crores?|lakh cr|crores?|cr|lakh)(?![A-Za-z]))(\\s?루피)?" + JOSA);
@@ -488,8 +534,31 @@ final class Pron {
         return Integer.parseInt(b) == 0 ? "" : "." + b.replaceAll("0$", "");
     }
 
+    /** 1/4를 → 사분의 일을 */
+    private static final Pattern FRACTION_JOSA = Pattern.compile("(\\d{1,3})분의 (\\d{1,3})(?![\\d.,]\\d|\\d)(?=[을를이가은는과와로])" + JOSA);
+    private static final Pattern[] RULE_RES = new Pattern[RULES.length];
+    static { for (int i = 0; i < RULES.length; i++) RULE_RES[i] = Pattern.compile(RULES[i][0]); }
+    private static final Pattern RULE_TOKEN = Pattern.compile("\\$(\\d)|\\{(en|sino|nat|abc|josa)(\\d)(?:,(\\d))?\\}");
+
+    /** data/pron-rules.json의 바꿈을 차례대로 (js/pron.js의 rules와 같게) */
+    private static String rules(String s) {
+        for (int i = 0; i < RULES.length; i++) {
+            final String to = RULES[i][1];
+            s = each(s, RULE_RES[i], g -> each(to, RULE_TOKEN, t -> {
+                if (t.group(1) != null) { String v = g.group(Integer.parseInt(t.group(1))); return v == null ? "" : v; }
+                String f = t.group(2), v = g.group(Integer.parseInt(t.group(3)));
+                if (f.equals("en")) return EN[Integer.parseInt(v)];
+                if (f.equals("nat")) return nativeNum(Integer.parseInt(v));
+                if (f.equals("abc")) return spell(v);
+                return f.equals("josa") ? josa(sino(v), g.group(Integer.parseInt(t.group(4)))) : sino(v);
+            }));
+        }
+        return s;
+    }
+
     static String prep(String s) {
         s = s.replaceAll("[\\u200b-\\u200f\\u2060\\ufeff\\u00ad]", "").replace("⋯", "…").replace("│", "|").replaceAll("[—―]{2,}", ", ");
+        s = rules(s);
         s = each(s, NUM_CHAIN, m -> m.group().replaceAll("\\s?·\\s?", ", ")).replaceAll("(\\d월)(?=\\d)", "$1 "); // 9·10·15·21은 하나씩, 12월24일 → 12월 24일
         s = each(s, BARE_EVENT, m -> m.group(1).length() == 3 ? m.group(1).charAt(0) + "·" + m.group(1).substring(1) : m.group(1).substring(0, 2) + "·" + m.group(1).substring(2));
         s = s.replaceAll("(?<![\\d.,/·-])123(?=\\s?(?:비상\\s?계엄|계엄|내란))", "12·3").replaceAll("제주\\s?43(?=\\s?(?:사건|항쟁|희생자|유족|특별법|평화공원))", "제주 4·3");
@@ -524,7 +593,7 @@ final class Pron {
             if (ua == null && ub == null && b == null && per == null) return m.group();
             String first = ua != null ? ua : ub, last = ub != null ? ub : ua;
             String amount = scaled(a, b != null ? first : ua) + (b != null ? "에서 " + scaled(b, last) : "") + (ko != null ? ko.trim() : "");
-            return (per != null ? (UNITS.containsKey(per) ? UNITS.get(per) : per) + "당 " : "") + amount + " " + (c.equals("¥") ? yen : MONEY_NAME.get(c));
+            return josa((per != null ? (UNITS.containsKey(per) ? UNITS.get(per) : per) + "당 " : "") + amount + " " + (c.equals("¥") ? yen : MONEY_NAME.get(c)), m.group(8));
         });
         s = each(s, INDIA, m -> {
             String u = m.group(3);
@@ -574,12 +643,12 @@ final class Pron {
         return sb.toString();
     }
     // 날짜 이름(5·18, 9·11)과 숫자·숫자(20·30대, 24·25일)를 가려 읽는다. '20·30대'를 '이십삼영대'로 읽었다 (2026-10-27)
-    private static final String EVENT_NOUN = "(?:부동산\\s?)?(?:테러|사태|사건|참사|운동|민주화운동|혁명|항쟁|민주항쟁|전쟁|선언|공동선언|합의|군사합의|대책|조치|총선|대선|지방선거|선거|정상회담|특별법|기념식|기념일|쿠데타|계엄|비상계엄)";
+    private static final String EVENT_NOUN = "(?:부동산\\s?)?(?:테러|사태|사건|참사|운동|민주화운동|혁명|항쟁|민주항쟁|전쟁|선언|공동선언|합의|군사합의|대책|조치|총선|대선|지방선거|선거|정상회담|특별법|기념식|기념일|쿠데타|계엄|비상계엄|절(?![가-힣]{2})|만세운동)";
     /** 9.11 테러, 9/11 테러, 9,11 테러 → 9·11 (뒤에 사건 이름이 있을 때만) */
     private static final Pattern EVENT_SEP = Pattern.compile("(?<![\\d.,/])([1-9]|1[0-2])\\s?[./,]\\s?(?=(?:[1-9]|[12]\\d|3[01])(?![\\d%.,])\\s?" + Pron.EVENT_NOUN + ")");
     private static final Pattern EVENT = Pattern.compile("(?<![\\d.])(\\d{1,2})\\s?·\\s?(\\d{1,2})(?!\\d|\\.\\d)(?=(일(?!본|대|부|반|선|자)|월|년(?!대)|분기|학년|층|호선|대)?)");
     /** 3~4월 → 3월에서 4월: 앞 숫자의 단위가 빠져 '삼에서 사월'로 들렸다 (2026-10-27) */
-    private static final Pattern RANGE_UNIT = Pattern.compile("(?<![\\d.,])(\\d{1,4})\\s*(?:~|-|에서\\s?)(\\d{1,4})\\s?(월|일|년|시|세|위|차|분기|학년)(?=[^가-힣]|$|에|의|은|는|이|가|을|를|도|만|까지|부터|께|쯤|경|간|씩|로)");
+    private static final Pattern RANGE_UNIT = Pattern.compile("(?<![\\d.,])(\\d{1,4})\\s*(?:~|-|에서\\s?)(\\d{1,4})\\s?(개월|월|일|년|시|세|위|차|분기|학년|주|분|초|층|호|점|회|석|종|급)(?=[^가-힣]|$|에|의|은|는|이|가|을|를|도|만|까지|부터|께|쯤|경|간|씩|로)");
     private static final Pattern BIG_UNIT = Pattern.compile("(\\d[만억조천])\\s?(" + UNIT + ")(?![A-Za-z])");
     private static final Pattern FRACTION = Pattern.compile("(?<![\\d/.])(\\d{1,3})/(\\d{1,3})(?![\\d/])");
 
@@ -740,6 +809,7 @@ final class Pron {
         s = s.replaceAll("(?<![^\\s(])\\+(?=\\d)", "플러스 ").replaceAll("±\\s?(?=\\d)", "플러스마이너스 ");
         s = s.replaceAll("([1-4])/4\\s?분기", "$1분기");
         s = FRACTION.matcher(s).replaceAll("$2분의 $1");
+        s = each(s, FRACTION_JOSA, x -> x.group(1) + "분의 " + josa(sino(x.group(2)), x.group(3)));
         m = RANGE.matcher(s);
         sb = new StringBuffer();
         while (m.find()) {
@@ -767,7 +837,7 @@ final class Pron {
             if (bare && n >= 1 && n <= 99) {
                 if (rest.matches("(?s)^\\s?번째.*")) out = n == 1 ? "첫 " : nativeNum(n) + " ";
                 else if (rest.matches("(?s)^\\s?달(?!러).*") && (n == 3 || n == 4)) out = n == 3 ? "석 " : "넉 ";
-                else if (NATIVE.matcher(rest).find() && !(n > 20 && rest.matches("(?s)^\\s?시간.*")) && !(n > 10 && rest.matches("(?s)^\\s?배.*"))) out = nativeNum(n) + " ";
+                else if (NATIVE.matcher(rest).find() && !(n > 20 && rest.matches("(?s)^\\s?시간.*")) && !(n > 10 && rest.matches("(?s)^\\s?배.*")) && !(n > 20 && rest.matches("(?s)^\\s?(?:건|농가|골|편|발).*"))) out = nativeNum(n) + " ";
                 else if (n % 10 != 0 && DAE.matcher(rest).find()) out = nativeNum(n) + " ";
                 else if (n <= 12 && CLOCK.matcher(rest).find()) out = nativeNum(n) + " ";
             }
@@ -776,6 +846,8 @@ final class Pron {
             if (out == null) {
                 out = sino(digits);
                 if (frac != null) {
+                    frac = frac.replaceAll("0+$", ""); // 93.60달러 → 구십삼쩜육
+                    if (frac.isEmpty()) frac = "0";
                     StringBuilder f = new StringBuilder();
                     for (int i = 0; i < frac.length(); i++) f.append(DIG[frac.charAt(i) - '0']);
                     out += "쩜" + f;
@@ -786,6 +858,7 @@ final class Pron {
                 if (unit != null && PRE.containsKey(unit)) out = PRE.get(unit) + " " + out;
                 if (unit != null) out += " " + UNITS.get(unit);
                 else if (SPACE_BEFORE.matcher(rest).lookingAt() || (n >= 100 && DAE.matcher(rest).find())) out += " "; // 백 명, 육천이백이십사 명: 숫자 말과 세는 말을 띄운다
+                if (rest.startsWith("일이") && out.endsWith("일")) out += "\u2060"; // 1일이었다: '일일이[일리리]' 규칙에 걸리지 않게 (say가 지운다)
             }
             m.appendReplacement(sb, Matcher.quoteReplacement(out));
         }
@@ -838,7 +911,7 @@ final class Pron {
         s = TILDE.matcher(s).replaceAll("에서 ");
         s = s.replaceAll("(^|[ \\t])#[^\\s#]+", "$1"); // 해시태그(#shorts)는 읽지 않는다 (js/pron.js와 같게, 2026-11-26)
         s = s.replaceAll("(?<=\\S)[ \\t]+[-–—][ \\t]+(?=\\S)", ", "); // 띄어 쓴 줄표는 쉼: '뚝 - 머니투데이'가 붙어 들렸다
-        s = s.replaceAll("[“”\"‘’'`「」『』《》〈〉<>\\[\\]【】※\\u1100-\\u11ff]", "").replaceAll("[()]", ", ").replaceAll("…|\\.{2,}", ", ");
+        s = s.replaceAll("[“”\"‘’'`「」『』《》〈〉<>\\[\\]【】※\\u1100-\\u11ff]", "").replaceAll("[()]", ", ").replaceAll("…|\\.{2,}", ", ").replaceAll("[ \\t]*[:：;][ \\t]*", ", ");
         s = s.replaceAll("[ \\t]*↑(?=[가-힣]{2})", " 상승 ").replaceAll("[ \\t]*↓(?=[가-힣]{2})", " 하락 ").replaceAll("[ \\t]*↑", " 상승").replaceAll("[ \\t]*↓", " 하락").replaceAll("[▲▼△▽▶▷►◀◁◆◇■□●○◎★☆→←↔⇒⇨▸▪]", ", ").replaceAll("(?<![A-Za-z0-9_])[vV][sS](?![A-Za-z0-9_])\\.?", " 대 ");
         s = s.replaceAll("[ \\t]*[|/·丨｜][ \\t]*", ", ").replace("&", " 앤 ").replace("%", " 퍼센트").replaceAll("[#*=^_~+@]", " ").replaceAll("(?<=\\S)[ \\t]*-[ \\t]*(?=\\S)", " ");
         s = s.replaceAll("[ \\t]*,(?:[ \\t]*,)*[ \\t]*", ", ").replaceAll(",[ \\t]*([.?!])", "$1").replaceAll("([?!])[ \\t]*,", "$1").replaceAll("[ \\t]{2,}", " ").replaceAll("(?m)^[ \\t,]+|[ \\t,]+$", "");

@@ -65,25 +65,25 @@ final class F1Engine implements AutoCloseable {
     static final float LEAD_SEC = 0.2f;
 
     /**
-     * 한 줄을 소리(-1~1, 한 채널)로. 우리말은 한 덩이 80자까지, 덩이 사이는 0.2초 쉰다 (개발사 기본 0.3초: 덩이가 쉼표로 끝나 한 문장 안 쉼이라 줄임, 2026-10-27).
+     * 한 줄을 소리(-1~1, 한 채널)로. 우리말은 한 덩이 80자까지, 덩이마다 앞뒤 빈 소리를 자르고 쉼표 0.3초·문장 끝 0.45초로 잇는다
+     * (덩이 끝의 빈 소리를 안 잘라 이음마다 1.5초씩 비었다, 2027-01-02).
      * 120자였을 때 70음절짜리 한 덩이의 끝 낱말('발생했다')을 가끔 빼먹었다: 긴 문장 6개×3번에서 120자 끝 빠짐 1/18, 80자 0/18 (2026-11-27 받아쓰기)
      */
     float[] synth(String text, String lang, float speed) throws OrtException {
         List<String> chunks = F1Text.chunks(text, "ko".equals(lang) ? 80 : 300);
-        int silence = (int) (0.2f * sampleRate);
         int lead = (int) (LEAD_SEC * sampleRate); // 앞을 비워 둔다: 차 스피커가 소리를 받기 시작하며 첫소리를 먹었다 (2026-10-19 출근길, 영어 단어가 통째로 빠짐)
         List<float[]> parts = new ArrayList<>();
         int total = lead;
         for (int i = 0; i < chunks.size(); i++) {
-            float[] w = infer(chunks.get(i), lang, speed);
-            if (i > 0) total += silence;
+            float[] w = F1Text.even(infer(chunks.get(i), lang, speed), sampleRate, chunks.get(i), lang);
+            if (i > 0) total += (int) (F1Text.gap(chunks.get(i - 1)) * sampleRate);
             parts.add(w);
             total += w.length;
         }
         float[] out = new float[total];
         int at = lead;
         for (int i = 0; i < parts.size(); i++) {
-            if (i > 0) at += silence;
+            if (i > 0) at += (int) (F1Text.gap(chunks.get(i - 1)) * sampleRate);
             System.arraycopy(parts.get(i), 0, out, at, parts.get(i).length);
             at += parts.get(i).length;
         }
@@ -105,7 +105,7 @@ final class F1Engine implements AutoCloseable {
             float duration;
             try (OrtSession.Result r = dp.run(in)) {
                 Object v = r.get(0).getValue();
-                duration = F1Text.duration((v instanceof float[][] ? ((float[][]) v)[0] : (float[]) v)[0], chunk, speed); // 너무 빠르면 낱말·끝 글자를 삼킨다: 초당 음절 상한
+                duration = F1Text.duration((v instanceof float[][] ? ((float[][]) v)[0] : (float[]) v)[0], chunk, lang, speed); // 너무 빠르면 낱말·끝 글자를 삼킨다
             }
             in.clear();
             in.put("text_ids", idsT);

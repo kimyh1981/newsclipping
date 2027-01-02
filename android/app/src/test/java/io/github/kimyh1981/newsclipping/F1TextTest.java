@@ -9,6 +9,18 @@ import org.junit.Test;
 
 /** F1에 넣는 글 다듬기·덩이 나누기 (개발사 예제와 같은 규칙) */
 public class F1TextTest {
+    static java.nio.file.Path repo(String file) {
+        for (java.nio.file.Path p = java.nio.file.Paths.get("").toAbsolutePath(); p != null; p = p.getParent()) if (java.nio.file.Files.exists(p.resolve(file))) return p.resolve(file);
+        throw new IllegalStateException(file);
+    }
+    @org.junit.BeforeClass public static void names() throws Exception { Foreign.load(java.nio.file.Files.newInputStream(repo("android/app/src/main/assets/" + Foreign.ASSET))); }
+
+    @Test public void namesNotInTheTableAreReadBySound() {
+        assertEquals("데이비드", Foreign.get("david"));
+        assertEquals(null, Foreign.get("zzzz"));
+        assertEquals("응우옌반안 국장과 왕이 부장", F1Text.said("Nguyễn Văn An 국장과 Wang Yi 부장")); // 성만 옮기고 '반 앤'으로 끊겼다
+    }
+
     // 영문을 한글 소리로: tests/fixtures/hangulize.json은 _f1bench/hangulize.js(같은 규칙의 자바스크립트판)가 만든 기대값 (2026-11-26)
     @Test public void englishWordsBecomeHangulForF1() throws Exception {
         java.nio.file.Path f = null;
@@ -38,7 +50,7 @@ public class F1TextTest {
         float[] pcm = new float[3000]; // 0.9초 무음 + 1초 말소리(크기 0.02~0.04) + 1.1초 무음
         for (int i = 900; i < 1900; i++) pcm[i] = (i % 2 == 0 ? 0.04f : -0.04f);
         float[] out = F1Text.tidyAudio(pcm, rate, 0.2f);
-        assertEquals(200 + 30 + 1000 + 120, out.length); // 앞 0.2초 + 여유 0.03초 + 말소리 + 뒤 0.12초
+        assertEquals(200 + 30 + 1000 + 300, out.length); // 앞 0.2초 + 여유 0.03초 + 말소리 + 뒤 0.3초
         assertEquals(0f, out[0], 0f);
         assertEquals(0.08f, Math.abs(out[200 + 30 + 500]), 0.001f); // 0.04 → 두 배(위 끝)로 키움
         float[] loud = new float[1000];
@@ -87,17 +99,39 @@ public class F1TextTest {
         assertEquals(1, F1Text.chunks("짧은 문장입니다. 둘째 문장입니다.", 120).size());
     }
 
-    // 빠르기 상한: 초당 4.5음절보다 빠르게 만들지 않는다 ('송산농협 도농상생'이 5.0에서 사라졌다, 2026-11-27 받아쓰기)
-    @Test public void neverFasterThanFourAndAHalfSyllablesPerSecond() {
+    // 길이에는 앞뒤 빈 소리와 쉼표 쉼이 들어 있다: 따로 더해 짧은 문장이 눌리지 않게 (주인 2027-01-02 "갑자기 빨라진다")
+    @Test public void everyLineGetsRoomForItsSyllables() {
         assertEquals(13, F1Text.syllables("연합뉴스 소식입니다, A1 하나."));
         // 영어는 글자가 아니라 모음 덩이로 센다: good 1 · morning 2 · farmers 2
         assertEquals(5, F1Text.syllables("Good morning, farmers."));
-        // 모델 예측 3초: 12음절이면 예측대로 2.86초, 30음절이면 상한에 걸려 30 / 4.5 = 6.67초
-        assertEquals(3f / 1.05f, F1Text.duration(3f, "가".repeat(12), 1.05f), 0.001f);
-        assertEquals(30f / 4.5f, F1Text.duration(3f, "가".repeat(30), 1.05f), 0.001f);
+        assertEquals(6f / 1.05f, F1Text.duration(6f, "가".repeat(12), "ko", 1.05f), 0.001f); // 모델 예측이 넉넉하면 그대로
+        assertEquals(1.15f + 12 / 5f, F1Text.duration(3f, "가".repeat(12), "ko", 1.05f), 0.001f);
+        assertEquals(1.15f + 30 / 5f + 0.25f, F1Text.duration(3f, "가".repeat(20) + ", " + "가".repeat(10), "ko", 1.05f), 0.001f);
+        assertEquals(1.15f + 10 / 5f, F1Text.duration(1f, "가".repeat(10) + ",", "ko", 1.05f), 0.001f); // 끝 쉼표는 세지 않는다
         // 영어 한 줄(12음절)이 글자 수(50자 넘음)로 늘어나지 않는다
-        String en = "Biostimulants help crops grow stronger roots today.";
-        assertEquals(3f / 1.05f, F1Text.duration(3f, en, 1.05f), 0.001f);
+        assertEquals(3f / 1.05f, F1Text.duration(3f, "Biostimulants help crops grow stronger roots today.", "en", 1.05f), 0.001f);
+    }
+
+    // 눌려서 빨라진 말은 높낮이 그대로 늦추고, 앞뒤 빈 소리는 자른다
+    @Test public void squeezedSpeechIsSlowedKeepingPitch() {
+        int rate = 44100;
+        float[] w = new float[rate * 3]; // 0.5초 무음 + 2초 200Hz + 0.5초 무음
+        for (int i = rate / 2; i < rate * 5 / 2; i++) w[i] = (float) (0.3 * Math.sin(2 * Math.PI * 200 * i / rate));
+        assertEquals(8f, F1Text.talkRate(w, rate, 16), 0.2f);
+        assertEquals(2.09f * rate, F1Text.trim(w, rate).length, rate * 0.03f);
+        float[] out = F1Text.even(w, rate, "가".repeat(16), "ko"); // 초당 8음절 → 1.25배까지만 늦춘다
+        assertEquals(2.09f * 1.25f * rate, out.length, rate * 0.05f);
+        int cross = 0;
+        for (int i = rate; i < rate * 2; i++) if (out[i - 1] < 0 && out[i] >= 0) cross++;
+        assertEquals(200, cross, 4); // 높낮이 그대로
+        assertEquals(2.09f * rate, F1Text.even(w, rate, "가".repeat(11), "ko").length, rate * 0.03f); // 5.5음절이면 손대지 않는다
+    }
+
+    // 꾸미는 말 뒤('도달했을, 때')가 아니라 이어 주는 말 뒤에서 끊는다
+    @Test public void longSentenceIsCutWhereAPersonBreathes() {
+        List<String> c = F1Text.chunks("정부는 내년부터 비료 가격이 기준을 넘어 일정 수준에 도달했을 때 농가에 차액을 지원하고 남는 예산은 토양을 살리는 사업에 돌려 쓰기로 했다고 이날 오후에 밝혔습니다.", 80);
+        assertEquals(2, c.size());
+        assertTrue(c.get(0), c.get(0).endsWith("지원하고,"));
     }
 
     // F1이 '삼천사백오십육억'을 '삼천 사 오십육'처럼 한 글자 건너뛰어 읽었다 (주인 폰, 2026-10-17): 단위마다 띄워 넘긴다

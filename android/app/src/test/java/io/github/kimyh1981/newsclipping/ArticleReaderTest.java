@@ -174,4 +174,35 @@ public class ArticleReaderTest {
             for (int k = 0; k < want.length(); k++) assertEquals(want.getString(k), got.get(k));
         }
     }
+
+    // ---- 본문만 읽기 (주인 2027-01-02 "2027/01/02 시간 이런 것도 읽는다") ----
+    @Test public void datesAndBylinesAreNotRead() {
+        String page = "<div itemprop=\"articleBody\"><p>입력 :2027/01/02 09:06&nbsp;&nbsp; 수정: 2027/01/02 11:03</p><p>홍길동 기자</p><p>[뉴스통신 홍길동 기자]</p>"
+                + "<p>" + P1 + "</p><p>" + P2 + "</p><p>사진은 2일 서울 시내 식당 앞에 걸린 메뉴판. 2026.01.02. hong@example.com</p></div>";
+        assertEquals(java.util.Arrays.asList(P1, P2), ArticleReader.sentences(page));
+        for (String junk : new String[] {"2027.01.02 09:06", "승인 2027-01-02 14:20 댓글 0", "입력 2027.01.02. 오전 9:06 | 수정 2027.01.02. 오후 1:10", "기사입력 2027년 1월 2일 (토) 09:06", "김철수 기자"}) assertFalse(junk, ArticleReader.keep(junk));
+        assertTrue(ArticleReader.keep("정부는 2027년 1월 2일 새 제도를 시행한다.")); // 날짜가 든 본문은 읽는다
+    }
+
+    // AI타임스·전자신문: 문단 표시 없이 <br>로만 나눈 본문 (요약 한 줄만 읽거나 아예 못 읽었다)
+    @Test public void readsBodiesWithoutParagraphTags() {
+        String page = "<html><head><meta property=\"og:description\" content=\"" + P1 + "\"></head><body><div class=\"article_body\"><div>" + P1 + "<br><br>구글이 만든 <b>AI</b>가 농사를 돕는다고 회사가 설명했다.<br><br>" + P2 + "</div></div></body></html>";
+        assertEquals(java.util.Arrays.asList(P1, "구글이 만든 AI가 농사를 돕는다고 회사가 설명했다.", P2), ArticleReader.sentences(page));
+    }
+
+    // 조선일보·뉴스1: 화면 글은 비어 있고 페이지 안 자료에 본문이 있다
+    @Test public void readsBodyFromPageData() {
+        String page = "<html><body><div id=\"app\"></div><script>var d={\"items\":[{\"type\":\"text\",\"content\":\"" + P1 + "\"},{\"type\":\"image\",\"caption\":\"사진\"},{\"type\":\"text\",\"content\":\"" + P2 + "\"}]}</script></body></html>";
+        assertEquals(java.util.Arrays.asList(P1, P2), ArticleReader.sentences(page));
+    }
+
+    @Test public void realSentencesWithMenuWordsAreKept() {
+        assertTrue(ArticleReader.keep("카카오톡이 농민을 위한 새 상담 기능을 다음 달부터 내놓는다고 밝혔다."));
+        assertFalse(ArticleReader.keep("카카오톡 페이스북 트위터 공유"));
+    }
+
+    @Test public void indianUnitsAreMadePlainBeforeTranslation() throws Exception {
+        org.json.JSONArray cases = new org.json.JSONArray(new String(java.nio.file.Files.readAllBytes(F1TextTest.repo("tests/fixtures/units.json")), java.nio.charset.StandardCharsets.UTF_8));
+        for (int i = 0; i < cases.length(); i++) assertEquals(cases.getJSONArray(i).getString(1), ArticleReader.plainUnits(cases.getJSONArray(i).getString(0)));
+    }
 }

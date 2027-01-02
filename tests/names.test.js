@@ -58,3 +58,13 @@ test('전체 듣기 본문을 말하듯: ArticleReader.polite·splitLong과 같�
   const cases = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'polite.json'), 'utf8'));
   for (const [s, want] of cases) assert.deepEqual(polite.spoken(s), want, s);
 });
+
+test('번역 전 인도식 수·단위 바꾸기: ArticleReader.plainUnits와 같은 기대값', () => {
+  const { plainUnits } = require('../tools/units.js');
+  for (const [s, want] of JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'units.json'), 'utf8'))) assert.equal(plainUnits(s), want, s);
+});
+
+test('표에 없는 외국 이름 읽기: F1Text.hangulize와 같은 기대값', () => {
+  const { hangulize } = require('../tools/f1bench/hangulize.js');
+  for (const [s, want] of JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'hangulize.json'), 'utf8'))) assert.equal(hangulize(s), want, s);
+});

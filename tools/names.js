@@ -277,5 +277,5 @@ function fix(spoken, original, lang) {
 /** 영문 표기 → 소리 (js/pron.js·Pron.java 사전에 넣는다): 앱이 본문에서 만나는 이름도 같은 소리로 */
 const latinWords = () => ENTRIES.filter((e) => isLatin(e.form)).map((e) => [e.form, e.right]);
 
-module.exports = { fix, vi, pinyin, spanish, portuguese, indonesian, distance, latinWords, ENTRIES };
+module.exports = { PY, fix, vi, pinyin, spanish, portuguese, indonesian, distance, latinWords, ENTRIES };
 if (require.main === module) for (const w of process.argv.slice(3)) console.log(w, '→', RULES[process.argv[2]](w));
