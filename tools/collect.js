@@ -6,6 +6,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { plainUnits } = require('./units.js');
 const rss = require('./rss.js');
 const names = require('./names.js');
 const brief = require('../js/brief.js');
@@ -97,6 +98,7 @@ async function translate(text, from, to = 'ko') {
 
 // 한 언론사의 제목들을 줄바꿈으로 이어 한 번에 번역한다 (언론사 수만큼만 요청). 줄 수가 안 맞으면 한 건씩 다시 번역한다
 async function translateAll(texts, from) {
+  texts = texts.map(plainUnits); // quintal·crore 같은 인도식 수·단위는 번역기가 틀리게 옮긴다
   if (texts.length > 1) {
     const lines = (await translate(texts.join('\n'), from)).split('\n').map((t) => t.trim());
     if (lines.length === texts.length && lines.every(Boolean)) return lines;

@@ -112,7 +112,7 @@ shot("9_새로_설치")
 alive("새로 깔아 열기")
 
 fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "fixtures")
-for f in ("pron", "hangulize", "polite"):
+for f in ("pron", "hangulize", "polite", "units"):
     adb("push", os.path.join(fx, f + ".json"), f"/data/local/tmp/{f}.json")
 adb("push", rules, "/data/local/tmp/rules.jar")
 apk = adb("shell", "pm", "path", P).strip().splitlines()[0].replace("package:", "")

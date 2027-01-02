@@ -8,11 +8,11 @@ const pron = require('../js/pron.js');
 // 영문 약어·이름·단위 사전은 data/pron-dict.json 하나에서 웹(js/pron.js)과 앱(Pron.java)에 똑같이 들어간다
 test('사전: js/pron.js와 Pron.java의 사전 칸이 data/pron-dict.json과 같다 (고쳤으면 node tools/pron-dict.js)', () => {
   const root = path.join(__dirname, '..');
-  const { words, units } = dict.load();
+  const d = dict.load();
   const js = fs.readFileSync(path.join(root, 'js', 'pron.js'), 'utf8');
   const java = fs.readFileSync(path.join(root, 'android', 'app', 'src', 'main', 'java', 'io', 'github', 'kimyh1981', 'newsclipping', 'Pron.java'), 'utf8');
-  assert.ok(js.includes(dict.jsBlock({ words, units })), 'js/pron.js 사전 칸이 낡았다');
-  assert.ok(java.includes(dict.javaBlock({ words, units })), 'Pron.java 사전 칸이 낡았다');
+  assert.ok(js.includes(dict.jsBlock(d)), 'js/pron.js 사전 칸이 낡았다');
+  assert.ok(java.includes(dict.javaBlock(d)), 'Pron.java 사전 칸이 낡았다');
 });
 
 test('사전: 같은 표기가 두 번 없고, 소리는 한글로만', () => {

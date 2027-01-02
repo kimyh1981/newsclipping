@@ -109,6 +109,7 @@ final class F1Voice {
         try {
             long t = System.currentTimeMillis();
             engine = new F1Engine(dir(c));
+            if (!Foreign.loaded()) try { Foreign.load(c.getAssets().open(Foreign.ASSET)); } catch (Exception e) { Log.w(TAG, "이름 소리표를 못 읽음: " + e); }
             Log.i(TAG, "F1 엔진 준비 " + (System.currentTimeMillis() - t) + "ms");
         } catch (Throwable e) {
             Log.w(TAG, "F1 엔진을 띄우지 못함: " + e);

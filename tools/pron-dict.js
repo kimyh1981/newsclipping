@@ -7,6 +7,7 @@ const names = require('./names.js');
 
 const root = path.join(__dirname, '..');
 const DATA = path.join(root, 'data', 'pron-dict.json');
+const RULES = path.join(root, 'data', 'pron-rules.json'); // 숫자·기호 바꿈 규칙: [정규식, 바꿀 글, 예]
 const JS = path.join(root, 'js', 'pron.js');
 const JAVA = path.join(root, 'android', 'app', 'src', 'main', 'java', 'io', 'github', 'kimyh1981', 'newsclipping', 'Pron.java');
 const START = '// <사전: data/pron-dict.json에서 tools/pron-dict.js가 만든다. 손으로 고치지 말 것>';
@@ -23,22 +24,25 @@ function load(file = DATA) {
   return {
     words: [...words].sort(byLen),
     units: [...units].map(([u, [say, alone, pre]]) => [u, say, alone, pre]).sort(byLen),
+    rules: JSON.parse(fs.readFileSync(RULES, 'utf8')).rules.map(([re, to]) => [re, to]),
   };
 }
 
 const q = (s) => JSON.stringify(s);
 
-function jsBlock({ words, units }) {
+function jsBlock({ words, units, rules }) {
   const lines = [START, `  const DICT_WORDS = [`];
   for (let i = 0; i < words.length; i += 6) lines.push('    ' + words.slice(i, i + 6).map(([w, s]) => `[${q(w)}, ${q(s)}]`).join(', ') + ',');
   lines.push('  ];', '  // 단위: [쓴 글, 숫자 뒤에서 읽는 말, 숫자 없이도 바꿀지(1), 숫자 앞에 붙는 말(시속·리터당)]', '  const DICT_UNITS = [');
   for (let i = 0; i < units.length; i += 5) lines.push('    ' + units.slice(i, i + 5).map(([u, s, a, p]) => `[${q(u)}, ${q(s)}, ${a}, ${q(p)}]`).join(', ') + ',');
+  lines.push('  ];', '  // 숫자·기호 바꿈 (data/pron-rules.json)', '  const RULES = [');
+  for (const [re, to] of rules) lines.push(`    [${q(re)}, ${q(to)}],`);
   lines.push('  ];', '  ' + END);
   return '  ' + lines.join('\n');
 }
 
 // 자바는 큰 표를 배열 상수로 쓰면 클래스 초기화 코드가 64KB 한도에 걸린다: 줄마다 '쓴 글\t소리'로 이은 글 덩이(150줄씩)를 실행 때 나눈다
-function javaBlock({ words, units }) {
+function javaBlock({ words, units, rules }) {
   const chunks = (rows) => {
     const out = [];
     for (let i = 0; i < rows.length; i += 150) out.push('        ' + q(rows.slice(i, i + 150).map((r) => r.join('\t')).join('\n')) + ',');
@@ -48,7 +52,10 @@ function javaBlock({ words, units }) {
   lines.push(...chunks(words));
   lines.push('    };', '    /** 단위: 쓴 글, 숫자 뒤에서 읽는 말, 숫자 없이도 바꿀지("1"), 숫자 앞에 붙는 말(시속·리터당) */', '    private static final String[] DICT_UNITS_SRC = {');
   lines.push(...chunks(units.map(([u, s, a, p]) => [u, s, String(a), p])));
-  lines.push('    };', '    private static final String[][] DICT_WORDS = rows(DICT_WORDS_SRC, 2), DICT_UNITS = rows(DICT_UNITS_SRC, 4);', '    ' + END);
+  lines.push('    };', '    private static final String[][] DICT_WORDS = rows(DICT_WORDS_SRC, 2), DICT_UNITS = rows(DICT_UNITS_SRC, 4);');
+  lines.push('    /** 숫자·기호 바꿈 (data/pron-rules.json) */', '    private static final String[][] RULES = {');
+  for (const [re, to] of rules) lines.push(`        {${q(re)}, ${q(to)}},`);
+  lines.push('    };', '    ' + END);
   return '    ' + lines.join('\n');
 }
 

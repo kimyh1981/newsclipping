@@ -845,7 +845,7 @@ public class NewsService extends Service {
             noticeJobs.put(t, out.length() > 44 ? java.util.concurrent.CompletableFuture.completedFuture(out) : f1Pool.submit(() -> {
                 F1Engine e = F1Voice.engine(this);
                 if (e == null || stopped) return null;
-                float[] pcm = F1Text.tidyAudio(F1Voice.synth(this, e, F1Text.hangulize(Pron.say(t)), "ko", F1_GEN_SPEED), e.sampleRate, F1Engine.LEAD_SEC);
+                float[] pcm = F1Text.tidyAudio(F1Voice.synth(this, e, F1Text.said(t), "ko", F1_GEN_SPEED), e.sampleRate, F1Engine.LEAD_SEC);
                 F1Engine.writeWav(pcm, e.sampleRate, out);
                 return out;
             }));
@@ -906,7 +906,7 @@ public class NewsService extends Service {
             File out = keep ? new File(keepDir(), Brief.audioId(BuildConfig.VERSION_NAME + "|" + k) + ".wav") : new File(f1Dir, Brief.audioId(k) + ".wav");
             if (out.exists() && out.length() > 44) return out;
             long t = System.currentTimeMillis();
-            String said = en ? s.text : F1Text.hangulize(Pron.say(s.text)); // F1은 우리말 속 영문을 건너뛴다: 남은 영문은 한글 소리로 (2026-11-26)
+            String said = en ? s.text : F1Text.said(s.text); // F1은 우리말 속 영문을 건너뛴다: 남은 영문은 한글 소리로 (2026-11-26)
             // 모든 줄을 같은 빠르기로 만든다 (줄마다 바꾸니 한 기사 안에서 고무줄처럼 들렸다, 2026-11-26).
             // 모델에게 빨리 말하게 하면 고유명사가 몰린 줄부터 낱말을 삼켰다: 빠르게 듣기는 재생 빠르기로 한다 (2026-11-27)
             float[] pcm = F1Text.tidyAudio(F1Voice.synth(this, e, said, en ? "en" : "ko", F1_GEN_SPEED), e.sampleRate, F1Engine.LEAD_SEC);

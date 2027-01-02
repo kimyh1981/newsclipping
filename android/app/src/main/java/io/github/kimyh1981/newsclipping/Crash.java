@@ -163,7 +163,7 @@ final class Crash {
             } catch (Exception ignored) { }
         }
         if (msg.length() == 0) return null;
-        prefs.setCrashSeen(Math.max(when, seen));
+        prefs.setCrashSeen(System.currentTimeMillis()); // 지금까지의 기록은 다 알렸다: 같은 사고를 앱 기록과 폰 기록으로 두 번 알리지 않는다
         String at = new SimpleDateFormat("M월 d일 HH:mm", Locale.KOREA).format(new Date(when));
         return at + "\n" + msg + "\n\n버전 " + BuildConfig.VERSION_NAME;
     }

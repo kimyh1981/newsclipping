@@ -13,7 +13,7 @@ final class F1Text {
 
     /**
      * F1이 만든 소리 다듬기 (벤치마킹 2026-11-21: 줄마다 앞뒤 무음 길이와 크기가 달라 속도·쉼이 들쭉날쭉하게 들렸다).
-     * 앞뒤 무음을 잘라 앞은 leadSec, 뒤는 0.12초로 고정하고, 말소리 크기(RMS)를 0.1에 맞춘다(0.5~2배, 찌그러지지 않게).
+     * 앞뒤 무음을 잘라 앞은 leadSec, 뒤는 0.3초로 고정하고(문장 사이 쉼이 쉼표보다 짧게 들렸다, 2027-01-02), 말소리 크기(RMS)를 0.1에 맞춘다(0.5~2배, 찌그러지지 않게).
      * 말소리가 없으면 그대로 돌려준다
      */
     static float[] tidyAudio(float[] pcm, int sampleRate, float leadSec) {
@@ -21,7 +21,7 @@ final class F1Text {
         int first = -1, last = -1;
         for (int i = 0; i < pcm.length; i++) if (Math.abs(pcm[i]) > quiet) { if (first < 0) first = i; last = i; }
         if (first < 0) return pcm;
-        int start = Math.max(0, first - (int) (0.03f * sampleRate)), end = Math.min(pcm.length, last + 1 + (int) (0.12f * sampleRate));
+        int start = Math.max(0, first - (int) (0.03f * sampleRate)), end = Math.min(pcm.length, last + 1 + (int) (0.3f * sampleRate));
         double sum = 0;
         int n = 0;
         float peak = 0;
@@ -70,13 +70,14 @@ final class F1Text {
     /** 육십육억 → 육십 육억: '66억 달러'를 '유억 달러'처럼 얼버무렸다 (주인 2026-11-23). 앞에 숫자가 있는 십 뒤, 숫자+억·만·조 앞만 */
     private static final Pattern TEN_UNIT = Pattern.compile("(?<=[이삼사오육칠팔구])십(?=[일이삼사오육칠팔구][억만조])");
     /**
-     * F1이 또렷하게 읽는 가장 빠른 빠르기(초당 음절). 오늘 기사 본문 3건을 받아쓰기로 잰 값 (2026-11-26, _f1bench):
-     * 보통(100) 초당 5.0음절 → 빠진 음절 1.6%·끝 잘림 0/45, 빠르게(130) 초당 6.6음절 → 빠진 음절 4.0%·끝 잘림 2/45('덧붙였다'가 사라짐),
-     * 빠르게 + 상한 6.0 → 빠진 음절 1.9%·끝 잘림 0/45. 이보다 빠르면 모델이 낱말·끝 글자를 삼킨다
+     * 말하는 빠르기 (주인 2027-01-02 "읽다가 속도가 갑자기 빨라진다"). 소리 길이에는 앞뒤 빈 소리 1.15초쯤과 쉼표 쉼이 들어 있는데
+     * 예전에는 음절 수 / 4.5로만 길이를 잡아, 짧은 문장이 초당 5.6~7.4음절로 눌렸다(긴 문장은 5.5). 빈 소리와 쉼을 따로 더하면 5.3~6.2로 고르다.
+     * 모델에게 빨리 말하게 하면 고유명사가 몰린 줄부터 낱말을 삼킨다(2026-11-27 받아쓰기): 빠르게 듣기는 재생 빠르기로 한다
      */
-    // 2026-11-27 다시 잼: 본문은 6.0까지 버텼지만 제목처럼 고유명사가 몰린 줄('서울경기양돈농협 송산농협 도농상생')은
-    // 초당 5.0음절부터 '송산농협 도농상생'이 통째로 사라졌다(3번 중 3번). 4.5에서는 3번 모두 온전했다. 모델의 제 빠르기는 초당 4.1~4.4음절.
-    // 그래서 F1은 늘 이 빠르기 안에서 만들고, 빠르게 듣기는 재생 빠르기(높낮이 그대로 늘이고 줄이기)로 한다: 1.15·1.3배로 틀어도 12번 모두 온전했다
+    static final float GEN_SPS = 5.0f, EDGE_SEC = 1.15f, COMMA_SEC = 0.25f;
+    /** 만든 말이 이보다 빠르면(쉼 빼고 초당 음절) 높낮이 그대로 늦춘다 */
+    static final float TALK_SPS = 5.9f;
+    /** 영어 줄의 빠르기 상한 (초당 음절) */
     static final float MAX_SPS = 4.5f;
 
     private static final Pattern EN_VOWELS = Pattern.compile("[aeiouy]+", Pattern.CASE_INSENSITIVE);
@@ -99,13 +100,99 @@ final class F1Text {
     }
 
     /**
-     * 한 덩이의 소리 길이(초): 모델이 예측한 길이를 빠르기로 나누되, 초당 MAX_SPS음절보다 빠르지 않게.
-     * 예전에는 줄마다 빠르기를 바꿨다(숫자 줄 12% 느리게, 짧은 줄 상한): 한 기사 안에서 빨라졌다 느려졌다 했다 (주인 2026-11-26 '고무줄').
+     * 한 덩이의 소리 길이(초): 모델이 예측한 길이를 빠르기로 나누되, 우리말은 앞뒤 빈 소리 + 음절 + 쉼표 쉼보다 짧지 않게.
      * 앱은 늘 같은 빠르기(F1Voice.speed(100))로 만들고, 사용자의 빠르기는 재생 빠르기로 준다 (NewsService)
      */
-    static float duration(float predicted, String chunk, float speed) {
-        return Math.max(predicted / speed, syllables(chunk) / MAX_SPS);
+    static float duration(float predicted, String chunk, String lang, float speed) {
+        int n = syllables(chunk);
+        if (!"ko".equals(lang)) return Math.max(predicted / speed, n / MAX_SPS);
+        int commas = 0;
+        for (int i = 0; i + 1 < chunk.length(); i++) if (chunk.charAt(i) == ',') commas++;
+        return Math.max(predicted / speed, EDGE_SEC + n / GEN_SPS + COMMA_SEC * commas);
     }
+
+    // ---- 만든 소리 고르기 (2027-01-02): 덩이마다 앞뒤 빈 소리를 잘라 이음 쉼을 고르게, 눌려서 빨라진 말은 늦춘다 ----
+
+    /** 10ms 칸마다 조용한가. 기준은 그 소리에서 큰 칸(위 10%)의 6% */
+    private static boolean[] quiet(float[] w, int rate) {
+        int n = rate / 100, k = w.length / n;
+        double[] e = new double[k];
+        for (int i = 0; i < k; i++) { double s = 0; for (int j = i * n; j < (i + 1) * n; j++) s += (double) w[j] * w[j]; e[i] = Math.sqrt(s / n); }
+        double[] sorted = e.clone();
+        Arrays.sort(sorted);
+        double limit = Math.max(0.006, 0.06 * (k == 0 ? 0 : sorted[(int) (k * 0.9)]));
+        boolean[] q = new boolean[k];
+        for (int i = 0; i < k; i++) q[i] = e[i] < limit;
+        return q;
+    }
+
+    /** 말이 시작하고 끝나는 칸 {처음, 끝+1}. 말이 없으면 null */
+    private static int[] speech(boolean[] q) {
+        int a = 0, b = q.length;
+        while (a < b && q[a]) a++;
+        while (b > a && q[b - 1]) b--;
+        return a < b ? new int[] {a, b} : null;
+    }
+
+    /** 쉼(0.09초 이상 조용한 곳)을 뺀 말 빠르기: 초당 음절 */
+    static float talkRate(float[] w, int rate, int syllables) {
+        boolean[] q = quiet(w, rate);
+        int[] s = speech(q);
+        if (s == null) return 0;
+        int rest = 0;
+        for (int i = s[0]; i < s[1];) {
+            int j = i;
+            while (j < s[1] && q[j]) j++;
+            if (j - i >= 9) rest += j - i;
+            i = Math.max(j, i + 1);
+        }
+        return syllables / Math.max(0.1f, (s[1] - s[0] - rest) / 100f);
+    }
+
+    /** 앞뒤 빈 소리를 자른다 (앞 0.03초, 뒤 0.06초 남김) */
+    static float[] trim(float[] w, int rate) {
+        int[] s = speech(quiet(w, rate));
+        if (s == null) return w;
+        int n = rate / 100;
+        return Arrays.copyOfRange(w, Math.max(0, s[0] * n - (int) (0.03f * rate)), Math.min(w.length, s[1] * n + (int) (0.06f * rate)));
+    }
+
+    /** 높낮이는 그대로 f배 길게 (WSOLA: 30ms 조각을 가장 잘 이어지는 자리에서 떠 겹쳐 붙인다) */
+    static float[] stretch(float[] w, int rate, float f) {
+        int half = (int) (0.015f * rate), n = half * 2, seek = (int) (0.008f * rate), len = (int) (w.length * f);
+        float[] x = Arrays.copyOf(w, w.length + n + seek + half + 1), out = new float[len + n], sum = new float[len + n], win = new float[n];
+        for (int i = 0; i < n; i++) win[i] = (float) (0.5 - 0.5 * Math.cos(2 * Math.PI * i / n));
+        int prev = 0;
+        for (int o = 0; o < len; o += half) {
+            int p = 0;
+            if (o > 0) {
+                int t = (int) (o / f), ref = prev + half, hi = Math.min(x.length - n - 1, t + seek);
+                double best = -1e18;
+                p = Math.max(0, t - seek);
+                for (int d = p; d <= hi; d += 4) {
+                    double v = 0;
+                    for (int i = 0; i < n && ref + i < x.length; i += 4) v += (double) x[ref + i] * x[d + i];
+                    if (v > best) { best = v; p = d; }
+                }
+            }
+            if (p + n > x.length) break;
+            for (int i = 0; i < n; i++) { out[o + i] += x[p + i] * win[i]; sum[o + i] += win[i]; }
+            prev = p;
+        }
+        float[] r = new float[len];
+        for (int i = 0; i < len; i++) r[i] = out[i] / Math.max(sum[i], 1e-3f);
+        return r;
+    }
+
+    /** 만든 덩이 하나를 고른다: 빈 소리를 자르고, 눌려서 빨라진 우리말은 늦춘다(많아야 1.25배) */
+    static float[] even(float[] w, int rate, String chunk, String lang) {
+        float talk = "ko".equals(lang) ? talkRate(w, rate, syllables(chunk)) : 0;
+        w = trim(w, rate);
+        return talk > TALK_SPS * 1.05f ? stretch(w, rate, Math.min(1.25f, talk / TALK_SPS)) : w;
+    }
+
+    /** 덩이 사이 쉼(초): 쉼표에서 이으면 0.3, 문장이 끝났으면 0.45 */
+    static float gap(String before) { return before.endsWith(",") ? 0.3f : 0.45f; }
 
     /**
      * 우리말 숫자를 천·백 단위마다 띄운다: '삼천사백오십육억' → '삼천 사백 오십육억'.
@@ -171,7 +258,8 @@ final class F1Text {
         {{"ei"}, {"V:ㅔ", "V:ㅣ"}}, {{"oa"}, {"V:ㅗ"}}, {{"au"}, {"V:ㅗ"}}, {{"aw"}, {"V:ㅗ"}}, {{"oi"}, {"V:ㅗ", "V:ㅣ"}}, {{"ie"}, {"V:ㅣL"}}, {{"ue"}, {"V:ㅜL"}}, {{"ew"}, {"V:ㅠ"}},
     };
     private static final Pattern MAGIC_E = Pattern.compile("[^aeiou][aeiou][^aeiouwxyr]e$");
-    private static final Pattern LATIN_WORD = Pattern.compile("[A-Za-z][A-Za-z'’.-]*[A-Za-z]|[A-Za-z]");
+    private static final Pattern SILENT_E = Pattern.compile("[aeiouy][^aeiouy]e$");
+    private static final Pattern LATIN_WORD = Pattern.compile("[" + Foreign.L + "](?:[" + Foreign.L + "'’.-]*[" + Foreign.L + "])?");
     private static final Pattern STOP = Pattern.compile("t|k|p|b");
     private static final Pattern CLUSTER_HEAD = Pattern.compile("b|p|t|d|k|g|f|v|TH");
     private static final Pattern SHORT_A_CODA = Pattern.compile("k|t|p|b|n|m|NG");
@@ -186,6 +274,7 @@ final class F1Text {
         w = w.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]", "");
         boolean magic = false; // 끝의 묵음 e (stone, life, phosphate): 앞 모음을 길게
         if (w.length() > 3 && MAGIC_E.matcher(w).find()) { magic = true; w = w.substring(0, w.length() - 1); }
+        else if (w.length() > 3 && SILENT_E.matcher(w).find()) w = w.substring(0, w.length() - 1); // Jayce 제이스
         List<String> out = new ArrayList<>();
         int i = 0;
         while (i < w.length()) {
@@ -197,6 +286,7 @@ final class F1Text {
             if (c == 'n' && nx == 'g' && !isV(n2)) { out.add("NG"); i += 2; continue; }
             // er·ar·or·ir·ur: 뒤에 모음이 없으면 r 모음 (Koppert 코퍼트)
             if ("aeiou".indexOf(c) >= 0 && nx == 'r' && !isV(n2)) { out.add("V:" + "ㅏㅓㅓㅗㅓ".charAt("aeiou".indexOf(c)) + "R"); i += 2; continue; }
+            if (c == 'o' && nx == 'w' && i + 2 == w.length()) { out.add("V:ㅗ"); i += 2; continue; } // Stielow 스틸로
             String[][] hit = null;
             for (String[][] r : RULES) if (w.startsWith(r[0][0], i)) { hit = r; break; }
             if (hit != null) { out.addAll(Arrays.asList(hit[1])); i += hit[0][0].length(); continue; }
@@ -261,7 +351,7 @@ final class F1Text {
             boolean cluster = n1 != null && CLUSTER_HEAD.matcher(n1).matches() && ("r".equals(n2) || "l".equals(n2)) && isVow(n3);
             if (n1 != null && !isVow(n1) && !isVow(n2) && !rc && !diph && !cluster) {
                 String cc = n1.equals("n") && ("k".equals(n2) || "g".equals(n2)) ? "ㅇ" : CONS.get(n1)[1];
-                if (!cc.isEmpty()) { c = cc.charAt(0); if (vc == 'ㅏ' && SHORT_A_CODA.matcher(n1).matches()) vc = 'ㅐ'; i++; }
+                if (!cc.isEmpty()) { c = cc.charAt(0); if (vc == 'ㅏ' && !lng && SHORT_A_CODA.matcher(n1).matches()) vc = 'ㅐ'; i++; }
             }
             out.add(new char[] {o, vc, c});
         }
@@ -278,8 +368,10 @@ final class F1Text {
             for (char c : w.toCharArray()) b.append(ABC[c - 'A']);
             return b.toString();
         }
+        if (!w.matches("[A-Za-z]+")) return w.replaceAll("[^A-Za-z가-힣]", ""); // 옮기지 못한 글자
         if (w.length() == 1) return ABC[Character.toUpperCase(w.charAt(0)) - 'A'];
-        return assemble(sounds(w));
+        String hit = Foreign.known(w); // 영어 발음사전·병음 (2027-01-02)
+        return hit != null ? hit : assemble(Foreign.isRoman(w) ? Foreign.roman(w) : sounds(w));
     }
 
     /** 낱말 안의 대소문자 경계(CropLife, StoneX)를 나눈다. 표에 통째로 있으면(FinCEN) 나누지 않는다 */
@@ -291,13 +383,22 @@ final class F1Text {
         return out;
     }
 
+    /** F1에 넘길 글: 베트남·중국 사람 이름을 먼저 통째로 읽고(낱말 사전이 성만 바꾸면 이름이 끊긴다), 숫자·기호·사전(Pron), 남은 영문은 한글 소리로 */
+    static String said(String text) { return hangulize(Pron.say(Foreign.people(text))); }
+
     /** 글 속 영문 낱말을 한글 소리로 (F1이 읽기 전에) */
     static String hangulize(String text) {
-        Matcher m = LATIN_WORD.matcher(text);
+        Matcher m = LATIN_WORD.matcher(Foreign.people(text));
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
             StringBuilder r = new StringBuilder();
-            for (String part : splitWord(m.group())) r.append(r.length() > 0 ? " " : "").append(enWord(part));
+            String w = m.group();
+            boolean own = w.endsWith("'s") || w.endsWith("’s"); // Moody's 무디스
+            for (String part : splitWord(own ? w.substring(0, w.length() - 2) : w)) {
+                String vi = Foreign.vietnamese(part) ? Foreign.viWord(part) : null;
+                r.append(r.length() > 0 ? " " : "").append(vi != null ? vi : enWord(Foreign.plain(part)));
+            }
+            if (own) r.append('스');
             m.appendReplacement(sb, Matcher.quoteReplacement(r.toString()));
         }
         m.appendTail(sb);
@@ -339,22 +440,36 @@ final class F1Text {
         return out.isEmpty() ? Arrays.asList("") : out;
     }
 
+    /** 이어 주는 말 끝(…하고, …지만): 숨 쉬기 좋은 자리 */
+    private static final Pattern BREATH = Pattern.compile("(?:(?<![다라냐자])고|며|면서|지만|는데|은데|아서|어서|해서|여서|워서|려서|으면|하면|되면|도록|니까|거나|다가|위해|따라|통해|대해|맞아|가운데|한편|결과|경우)$");
+    /** 꾸미는 말(…하는, …했을) 뒤에서 끊으면 어색하다: '도달했을, 때' */
+    private static final Pattern MODIFIER = Pattern.compile("(?:하는|되는|있는|없는|않는|시키는|다는|라는|했을|됐을|었을|았을)$");
+    private static final Pattern TOPIC = Pattern.compile("(?:은|는|에서|에게|에|로|보다|부터|까지|도)$"), CASE = Pattern.compile("(?:이|가|을|를|만)$");
+    /** 앞말과 한 덩이인 말: '전반에 걸쳐', '재해로 인한' 사이를 끊지 않는다 */
+    private static final Pattern BOUND = Pattern.compile("^(?:인한|인해|걸쳐|걸친|대한|대해|대하여|대비|따른|따라|따르면|의한|의해|의하면|통해|통한|위한|위해|관한|관해|비해|비하면|비롯한|비롯해|함께|같은|같이|달하는|이르는|앞서|그친|불과|있|없|않)");
+
+    private static final Pattern HAS_WORD = Pattern.compile("[가-힣A-Za-z0-9]");
+
+    /** 이 낱말 뒤에서 끊을 때의 어색함 (0 좋음 ~ 0.9 나쁨) */
+    private static double awkward(String w, String next) {
+        if (!HAS_WORD.matcher(w).find()) return 0.9;
+        if (BOUND.matcher(next).find()) return 0.9;
+        if (w.endsWith(",")) { String x = w.substring(0, w.length() - 1); return BREATH.matcher(x).find() || TOPIC.matcher(x).find() ? 0 : 0.05; }
+        return BREATH.matcher(w).find() ? 0.1 : MODIFIER.matcher(w).find() ? 0.9 : TOPIC.matcher(w).find() ? 0.25 : CASE.matcher(w).find() ? 0.4 : 0.9;
+    }
+
     /**
-     * max자 넘는 한 문장을 고른 길이로 자른다: 조각 수 n = ceil(길이/max), 목표 길이 = 길이/n에 가장 가까운 쉼표 뒤(없으면 빈칸).
+     * max자 넘는 한 문장을 고른 길이로 자른다: 조각 수 n = ceil(길이/max), 목표 길이 = 길이/n에 가깝고 말이 자연스럽게 끊기는 빈칸 (2027-01-02).
      * 마지막이 아닌 조각은 쉼표로 끝낸다: 마침표 없이 잘린 덩이를 F1이 문장 끝처럼 내려 읽어 한 문장이 두 문장으로 들렸다 (2026-10-27)
      */
     static void cutLong(String s, int max, List<String> out) {
         while (s.length() > max) {
-            int n = (s.length() + max - 1) / max;
-            double target = (double) s.length() / n;
+            double target = (double) s.length() / ((s.length() + max - 1) / max), low = 1e9;
             int best = -1;
-            double bd = 1e9;
-            for (int i = s.indexOf(", "); i >= 0; i = s.indexOf(", ", i + 1)) {
-                int len = i + 1;
-                if (len <= max && len >= MIN_PART && s.length() - len - 1 >= MIN_PART && Math.abs(len - target) < bd) { bd = Math.abs(len - target); best = len; }
-            }
-            if (best < 0) for (int i = s.indexOf(' '); i >= 0; i = s.indexOf(' ', i + 1)) {
-                if (i <= max && i >= MIN_PART && s.length() - i - 1 >= MIN_PART && Math.abs(i - target) < bd) { bd = Math.abs(i - target); best = i; }
+            for (int i = s.indexOf(' '); i >= 0 && i <= max; i = s.indexOf(' ', i + 1)) {
+                if (i < MIN_PART || s.length() - i - 1 < MIN_PART) continue;
+                double c = Math.abs(i - target) / target + awkward(s.substring(s.lastIndexOf(' ', i - 1) + 1, i), s.substring(i + 1));
+                if (c < low) { low = c; best = i; }
             }
             if (best < 0) { best = s.lastIndexOf(' ', max); if (best <= 0) best = max; }
             String left = s.substring(0, best).trim();

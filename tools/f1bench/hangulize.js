@@ -1,5 +1,6 @@
 // F1Text.hangulize의 자바스크립트 쌍둥이 (측정·기대값 만들기용). 자바와 같은 규칙: tests/fixtures/hangulize.json으로 맞춘다
 'use strict';
+const foreign = require('./foreign.js');
 const ABC = ['에이', '비', '씨', '디', '이', '에프', '지', '에이치', '아이', '제이', '케이', '엘', '엠', '엔', '오', '피', '큐', '알', '에스', '티', '유', '브이', '더블유', '엑스', '와이', '제트'];
 // 자주 나오는 영어 낱말 (외래어 표기). 규칙으로는 틀리기 쉬운 것 위주
 const WORDS = {
@@ -45,7 +46,7 @@ const isV = (c) => /[aeiouy]/.test(c || '');
 function sounds(w) {
   w = w.toLowerCase().replace(/[^a-z]/g, '');
   let magic = false; // 끝의 묵음 e (stone, life, phosphate): 앞 모음을 길게
-  if (w.length > 3 && /[^aeiou][aeiou][^aeiouwxyr]e$/.test(w)) { magic = true; w = w.slice(0, -1); }
+  if (w.length > 3 && /[^aeiou][aeiou][^aeiouwxyr]e$/.test(w)) { magic = true; w = w.slice(0, -1); } else if (w.length > 3 && /[aeiouy][^aeiouy]e$/.test(w)) w = w.slice(0, -1); // Jayce 제이스
   const out = [];
   for (let i = 0; i < w.length;) {
     const c = w[i], nx = w[i + 1];
@@ -55,6 +56,7 @@ function sounds(w) {
     if (c === 'n' && nx === 'g' && !isV(w[i + 2])) { out.push('NG'); i += 2; continue; }
     // er·ar·or·ir·ur: 뒤에 모음이 없으면 r 모음 (Koppert 코퍼트)
     if (/[aeiou]/.test(c) && nx === 'r' && !isV(w[i + 2])) { out.push('V:' + { a: 'ㅏ', e: 'ㅓ', i: 'ㅓ', o: 'ㅗ', u: 'ㅓ' }[c] + 'R'); i += 2; continue; }
+    if (c === 'o' && nx === 'w' && i + 2 === w.length) { out.push('V:ㅗ'); i += 2; continue; } // Stielow 스틸로
     const r = RULES.find(([g]) => w.startsWith(g, i));
     if (r) { out.push(...r[1]); i += r[0].length; continue; }
     if (c === 'c') { out.push(/[eiy]/.test(nx || '') ? 's' : 'k'); i++; continue; }
@@ -100,9 +102,9 @@ function assemble(ph) {
     let c = '';
     if (n1 && !isVow(n1) && !isVow(n2) && !rc && !diph && !(/^(b|p|t|d|k|g|f|v|TH)$/.test(n1) && (n2 === 'r' || n2 === 'l') && isVow(n3))) {
       c = n1 === 'n' && (n2 === 'k' || n2 === 'g') ? 'ㅇ' : CONS[n1][1];
-      if (c) { if (v === 'ㅏ' && /^(k|t|p|b|n|m|NG)$/.test(n1)) v = 'ㅐ'; i++; }
+      if (c) { if (v === 'ㅏ' && !long && /^(k|t|p|b|n|m|NG)$/.test(n1)) v = 'ㅐ'; i++; }
     } else if (n1 && !isVow(n1) && !n2 && !rc && !diph && CONS[n1][1]) { // 낱말 끝 자음
-      c = CONS[n1][1]; if (v === 'ㅏ' && /^(k|t|p|b|n|m|NG)$/.test(n1)) v = 'ㅐ'; i++;
+      c = CONS[n1][1]; if (v === 'ㅏ' && !long && /^(k|t|p|b|n|m|NG)$/.test(n1)) v = 'ㅐ'; i++;
     }
     out.push({ o, v, c });
   }
@@ -113,15 +115,21 @@ function word(w) {
   if (WORDS[lw]) return WORDS[lw];
   if (/^[A-Z]{1,5}$/.test(w)) return w.split('').map((c) => ABC[c.charCodeAt(0) - 65]).join(''); // 대문자 약어는 낱자로
   if (w.length === 1) return ABC[w.toUpperCase().charCodeAt(0) - 65];
-  return assemble(sounds(w));
+  const hit = foreign.known(w); // 영어 발음사전·병음 (2027-01-02)
+  if (hit) return hit;
+  return assemble(foreign.isRoman(w) ? foreign.roman(w) : sounds(w));
 }
 // 낱말 안의 대소문자 경계(CropLife, StoneX)를 나눈다. 사전에 통째로 있으면(FinCEN) 나누지 않는다
 function split(w) {
   if (WORDS[w.toLowerCase()]) return [w];
   return w.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').split(/[\s'’.-]+/).filter(Boolean);
 }
+const LATIN = new RegExp(`[${foreign.L}](?:[${foreign.L}'’.-]*[${foreign.L}])?`, 'g');
 function hangulize(text) {
-  return text.replace(/[A-Za-z][A-Za-z'’.-]*[A-Za-z]|[A-Za-z]/g, (m) => split(m).map(word).join(' '));
+  return foreign.people(text).replace(LATIN, (m) => {
+    const own = /['’]s$/.test(m); // Trump's 트럼프스, Moody's 무디스
+    return split(own ? m.slice(0, -2) : m).map((w) => (foreign.VI_ONLY.test(w) && foreign.viWord(w)) || word(foreign.plain(w))).join(' ') + (own ? '스' : '');
+  });
 }
 module.exports = { hangulize, word, split, sounds };
 if (require.main === module) for (const w of process.argv.slice(2)) console.log(w, '→', hangulize(w));
