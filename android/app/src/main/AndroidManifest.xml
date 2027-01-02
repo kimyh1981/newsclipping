@@ -72,6 +72,11 @@
             android:name=".Updater$InstallResult"
             android:exported="false" />
 
+        <!-- 업데이트하러 보안 설정에 간 동안만 잠깐: '자동 차단'이 꺼지면 앱으로 돌아온다 -->
+        <service
+            android:name=".UpdateWait"
+            android:exported="false" />
+
         <service
             android:name=".NewsService"
             android:exported="false"

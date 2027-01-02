@@ -112,6 +112,26 @@ final class Updater {
         return c.getPackageManager().canRequestPackageInstalls();
     }
 
+    /** 갤럭시 '자동 차단' 상태. 공개된 방법이 없어 폰이 적어 둔 값을 읽는다: 없거나 못 읽으면 모름(예전처럼 보안 설정부터) */
+    static final int GUARD_UNKNOWN = -1, GUARD_OFF = 0, GUARD_ON = 1;
+    private static final String GUARD_KEY = "rampart_main_switch_enabled";
+
+    static int autoBlocker(Context c) {
+        String secure = null, global = null;
+        try { secure = Settings.Secure.getString(c.getContentResolver(), GUARD_KEY); } catch (RuntimeException ignored) { } // 폰에 따라 읽기를 막는다
+        try { global = Settings.Global.getString(c.getContentResolver(), GUARD_KEY); } catch (RuntimeException ignored) { }
+        return guardOf(secure, global);
+    }
+
+    /** 두 곳 중 하나라도 켜짐이면 켜짐, 꺼짐만 있으면 꺼짐, 그 밖에는 모름 */
+    static int guardOf(String secure, String global) {
+        if ("1".equals(secure) || "1".equals(global)) return GUARD_ON;
+        boolean odd = secure != null && !secure.equals("0") || global != null && !global.equals("0");
+        return !odd && (secure != null || global != null) ? GUARD_OFF : GUARD_UNKNOWN;
+    }
+
+    static String guardName(int guard) { return guard == GUARD_ON ? "켜짐" : guard == GUARD_OFF ? "꺼짐" : "모름"; }
+
     /** '이 출처 허용' 설정 화면 */
     static void openAllowSettings(Activity a) {
         a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
@@ -216,6 +236,9 @@ final class Updater {
                 // 앱 화면으로 돌아오면 방법을 팝업으로 알려 준다 (뒤에서 화면을 바로 띄우는 것은 막힐 수 있어 저장해 둔다)
                 Prefs prefs = new Prefs(c);
                 prefs.setInstallError(status, msg == null ? "" : msg);
+                EventLog.note(c, "업데이트 설치 안 됨 " + status + " · 자동 차단 " + guardName(autoBlocker(c)));
+                // 꺼졌다고 읽었는데 막혔다: 이 버전에서는 그 값을 믿지 않고 보안 설정부터 간다
+                if (status == PackageInstaller.STATUS_FAILURE_BLOCKED && autoBlocker(c) == GUARD_OFF) prefs.setGuardWrongAt(BuildConfig.VERSION_CODE);
                 if (helpFor(status) != HELP_SECURITY) clean(c.getCacheDir(), 0); // 보안 설정에 막힌 것만 받아 둔 파일로 다시 설치한다. 다른 까닭이면 새로 받는다
                 try {
                     c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
