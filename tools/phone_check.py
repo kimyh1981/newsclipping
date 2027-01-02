@@ -56,6 +56,15 @@ def start():
     time.sleep(8)
 
 
+def clear():
+    """처음 여는 폰에 뜨는 알림창(사내 코드, 지난번 꺼짐)을 닫는다"""
+    for _ in range(4):
+        if "뉴스설정" in nodes():
+            return
+        adb("shell", "input", "keyevent", "BACK")
+        time.sleep(2)
+
+
 def tap(text, step):
     at = nodes().get(text)
     if not at:
@@ -83,14 +92,15 @@ install(new, "-r")
 start()
 shot("1_업데이트")
 if alive("업데이트한 뒤 열기"):
+    clear()
     tap("뉴스설정", "2_뉴스설정")
     brief = "농업 뉴스는 하루 한 편 브리핑으로 (끄면 제목)"
     tap(brief, "3_브리핑_끄기")
     tap(brief, "4_브리핑_켜기")
     tap("설정", "5_설정")
     tap("제품공부", "6_제품공부")
-    adb("shell", "input", "keyevent", "BACK")
     start()
+    clear()
     tap("지금 듣기", "7_듣기")
     time.sleep(15)
     shot("8_듣는_중")
