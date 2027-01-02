@@ -108,7 +108,7 @@ public final class Rules {
     }
 
     /** 말 빠르기(보통 = 100) */
-    public static final int[] RATES = {85, 100, 122, 130};
+    public static final int[] RATES = {85, 100, 122, 145};
     public static final String[] RATE_LABELS = {"조금 느리게", "보통", "조금 빠르게", "빠르게"};
 
     public static String rateLabel(int rate) {
