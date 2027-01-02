@@ -61,6 +61,55 @@ jobs:
           lite="v$(tr -d '[:space:]' < android/version-lite.txt)" # 라이트 APK의 표시 이름 = 라이트 버전 (라이트 앱은 이게 바뀔 때만 업데이트를 띄운다)
           gh release create "$tag" newsclipping.apk "newsclipping-lite.apk#$lite" --title "뉴스클리핑 $tag" --notes "갤럭시(안드로이드)용 앱. 정식판은 newsclipping.apk, 제품 공부·농업영어를 뺀 라이트판(뉴스클리핑 라이트 $lite)은 newsclipping-lite.apk를 받아 설치합니다." --latest
 
+  # 가상 폰에 지금 배포된 앱을 깔고 새 앱으로 업데이트해 실제로 연다: 화면마다 눌러 보고, 읽는 규칙도 안드로이드에서 돌린다.
+  # v1.112·v1.113은 시험을 모두 통과했지만 열자마자 꺼졌다 (2027-01-02)
+  phone:
+    if: github.event_name != 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/download-artifact@v6
+        with:
+          name: newsclipping-apk
+      - name: Start phone
+        timeout-minutes: 6
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+          mkdir -p $ANDROID_AVD_HOME
+          img="system-images;android-34;google_apis;x86_64" # arm64 앱도 돌리는 판
+          yes | sdkmanager --install emulator platform-tools "$img" > /dev/null
+          echo no | avdmanager create avd -n p -k "$img" -d pixel_6 > /dev/null
+          nohup emulator -avd p -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 > /tmp/emu.log 2>&1 &
+          timeout 120 adb wait-for-device || { tail -50 /tmp/emu.log; exit 1; }
+          for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
+      - name: Open the app
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          gh release download -R ${{ github.repository }} -p newsclipping.apk -O /tmp/live.apk
+          curl -sSfL -o /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          S=io/github/kimyh1981/newsclipping; J=android/app/src/main/java/$S
+          javac -encoding UTF-8 -nowarn --release 11 -d /tmp/pc -cp /tmp/json.jar $J/Brief.java $J/Lessons.java $J/LessonLock.java $J/Extras.java $J/Pron.java $J/F1Text.java $J/ArticleReader.java android/app/src/test/java/$S/PhoneRules.java
+          "$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)d8" --release --output /tmp/rules.jar --min-api 26 --classpath /tmp/pc $(ls /tmp/pc/$S/PhoneRules*.class)
+          python3 tools/phone_check.py newsclipping.apk /tmp/live.apk /tmp/rules.jar shots
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: phone-screens
+          path: shots
+
   # F1 음성: 앱의 엔진 코드(F1Engine·F1Text·Pron)를 PC용 ONNX Runtime으로 그대로 돌려 실제 모델로 소리를 만들고, 받아쓰기로 확인한다
   f1-live:
     if: github.event_name != 'push'

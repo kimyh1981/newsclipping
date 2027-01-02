@@ -133,6 +133,7 @@ Pages Source는 **GitHub Actions**로 설정되어 있어야 합니다.
 | #112 | 1.112 | 매일 농업 브리핑(시범): 평일 새벽 클라우드 예약 작업이 농업 제목들을 한 편으로 요약하고(`daily/GUIDE.md`, `tools/daily.js`), 앱은 농업 제목 섹션들 대신 그것을 읽음(없는 날은 예전처럼 제목, 뉴스 설정 탭 스위치로 되돌림). 흐름: pages.yml `titles` 작업이 `farm-titles` 가지에 제목을 놓음 → 클라우드가 써서 공개 열쇠로 잠가 `claude/daily-brief` 가지에 올림 → `daily.yml`이 사이트를 다시 만듦 → 수집기가 LESSON_CODE로 열어 검사하고 `dailyEnc`로 실음. 사내 코드를 바꾸면 `node tools/daily.js keys --code-file …`로 열쇠도 새로. 주인 PC는 새벽에 꺼져 있어 PC 예약으로는 안 됨. 같은 판을 다시 모으다가 막힌(429·503) 언론사는 사이트에 있는 먼젓번 기사를 그대로 씀(`collect.js` `reuse`; 12/31 새벽 4시 28분판을 6시 41분 수집이 거의 빈 원고로 덮은 사고) |
 | #113 | 1.113 | 카톡 공유를 방 고르는 화면(v1.110)에서 예전처럼 바로 '나에게'로 되돌림(`Kakao.toMe`). **읽는 법(주인 2026-12-31: 그 나라 사람들이 부르는 대로)**: 지명·인명 = `data/names.json` 나라별 표 + 없는 이름은 `tools/names.js` 표기법 규칙(수집 기록에 '이름 읽기 확인 필요'), 사건(9·11 나인 일레븐, 12·3 십이 삼)·통화($45.2B)·화살표·비료 성분비는 `pron.js`·`Pron.java`, 신문 한자 약칭은 `rss.js` `hanja`. '전체 듣기' 본문은 긴 문장을 나누고 '~했다'를 '~했습니다'로(`tools/polite.js` ↔ `ArticleReader.spoken`, `tests/fixtures/polite.json`) |
 | #114 | 서버만 | 원고·지난 원고를 먼저 저장하고 나서 녹음(`collect.js` `publish`), 녹음 전체는 16분까지(`tts.js` `TOTAL_MS`): 읽는 규칙이 바뀌면 모두 다시 녹음해 배포 단계 제한(22분)에 끊겨 원고 없이 사이트가 올라갈 수 있었음 |
+| #115 | 1.115 | **v1.112·v1.113이 열자마자 꺼지던 것 고침**: 뉴스 설정의 농업 브리핑 스위치를 화면 만드는 중에 켜서(`setChecked` → `refresh()`) 아직 없는 칸을 건드림. 켜짐은 `refresh()`에서만 정한다. PR마다 가상 폰에서 업데이트·새 설치로 열어 보고 화면을 눌러 봄(android.yml `phone`, `tools/phone_check.py`), 읽는 규칙도 안드로이드에서 돌림(`PhoneRules`) |
 
 자세한 내용은 각 PR 설명과 커밋 메시지를 보세요.
 

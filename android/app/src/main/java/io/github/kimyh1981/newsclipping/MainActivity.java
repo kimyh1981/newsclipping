@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     private static final String APK = "https://github.com/kimyh1981/newsclipping/releases/latest/download/" + BuildConfig.APK_NAME;
     private Prefs prefs;
     private TextView footer, permVal, batteryVal, overlayVal, carVal, timeVal, sourcesVal, orderVal, customVal, keywordsVal, fertVal, lessonVal, voiceVal, rateVal, f1Val;
-    private Switch enabledSw, weekdaysSw, captionsSw, eveningSw;
+    private Switch enabledSw, weekdaysSw, captionsSw, eveningSw, farmSw; // 켜짐은 refresh()에서만 정한다: 화면을 만드는 중에 켜면 아직 없는 칸을 그리다 꺼진다 (v1.112·v1.113이 열리지 않았다)
     private ImageView playBtn;
     private TextToSpeech preview; // 목소리·빠르기를 고를 때 미리 들려준다
     private boolean previewReady;
@@ -222,7 +222,7 @@ public class MainActivity extends Activity {
         LinearLayout today = section(newsPage, "오늘 뉴스", null);
         row(today, "오늘 기사 목록 (웹)", v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "?app"))), true).setText("");
         if (BuildConfig.LESSONS) row(today, "비료시장 주간 브리핑 모음", v -> showReports(), true).setText("");
-        if (BuildConfig.LESSONS) switchRow(today, "농업 뉴스는 하루 한 편 브리핑으로 (끄면 제목)", on -> prefs.setFarmBrief(on), true).setChecked(prefs.farmBrief());
+        if (BuildConfig.LESSONS) farmSw = switchRow(today, "농업 뉴스는 하루 한 편 브리핑으로 (끄면 제목)", on -> prefs.setFarmBrief(on), true);
         sourcesVal = row(today, "들을 언론사", v -> withBrief(this::showSources), true);
         orderVal = row(today, "섹션 순서", v -> withBrief(this::showOrder), true);
         customVal = row(today, "언론사 직접 넣기 (주소)", v -> withBrief(this::showCustom), true);
@@ -583,6 +583,7 @@ public class MainActivity extends Activity {
         weekdaysSw.setChecked(prefs.weekdaysOnly());
         eveningSw.setChecked(prefs.eveningOn());
         captionsSw.setChecked(prefs.captions());
+        if (farmSw != null) farmSw.setChecked(prefs.farmBrief());
         status(overlayVal, Settings.canDrawOverlays(this));
         String last = prefs.lastPlayed();
         String button = prefs.lastButton();
