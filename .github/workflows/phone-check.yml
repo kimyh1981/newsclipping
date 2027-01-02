@@ -8,17 +8,23 @@ permissions:
 jobs:
   open:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
     steps:
       - name: Start phone
+        timeout-minutes: 5
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+          mkdir -p $ANDROID_AVD_HOME
           yes | sdkmanager --install "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
           echo no | avdmanager create avd -n p -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null
           nohup emulator -avd p -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 > /tmp/emu.log 2>&1 &
-          adb wait-for-device; for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
+          sleep 10; cat /tmp/emu.log | tail -20
+          timeout 90 adb wait-for-device || { tail -50 /tmp/emu.log; exit 1; }
+          for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
           adb shell getprop ro.product.cpu.abilist
       - name: Open the app
         env:
