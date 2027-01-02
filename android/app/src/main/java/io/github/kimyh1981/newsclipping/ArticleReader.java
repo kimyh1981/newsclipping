@@ -68,7 +68,7 @@ final class ArticleReader {
         String v;
         if (c == '는' && !head.isEmpty()) v = head + "습니다"; // 먹는다 → 먹습니다
         else if (c == '니' && head.endsWith("아")) v = head + "닙니다";
-        else if (c == '째') v = head + "째입니다"; // 2년째다
+        else if (c == '째' || c == '해') v = head + c + "입니다"; // 2년째다, 30년이 되는 해다
         else if (k == 'ㄴ' || k == ' ' || k == 'ㄹ') v = head + withCoda(c, 'ㅂ') + "니다"; // 한다 합니다, 크다 큽니다, 것이다 것입니다
         else v = head + c + "습니다"; // 했다 했습니다
         return v + m.group(2);

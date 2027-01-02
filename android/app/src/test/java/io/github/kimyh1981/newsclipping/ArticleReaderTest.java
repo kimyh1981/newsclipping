@@ -180,7 +180,7 @@ public class ArticleReaderTest {
         String page = "<div itemprop=\"articleBody\"><p>입력 :2027/01/02 09:06&nbsp;&nbsp; 수정: 2027/01/02 11:03</p><p>홍길동 기자</p><p>[뉴스통신 홍길동 기자]</p>"
                 + "<p>" + P1 + "</p><p>" + P2 + "</p><p>사진은 2일 서울 시내 식당 앞에 걸린 메뉴판. 2026.01.02. hong@example.com</p></div>";
         assertEquals(java.util.Arrays.asList(P1, P2), ArticleReader.sentences(page));
-        for (String junk : new String[] {"2027.01.02 09:06", "승인 2027-01-02 14:20 댓글 0", "입력 2027.01.02. 오전 9:06 | 수정 2027.01.02. 오후 1:10", "기사입력 2027년 1월 2일 (토) 09:06", "김철수 기자"}) assertFalse(junk, ArticleReader.keep(junk));
+        for (String junk : new String[] {"2027.01.02 09:06", "승인 2027-01-02 14:20 댓글 0", "입력 2027.01.02. 오전 9:06 | 수정 2027.01.02. 오후 1:10", "기사입력 2027년 1월 2일 (토) 09:06", "김철수 기자", "※ 당신의 제보가 뉴스가 됩니다."}) assertFalse(junk, ArticleReader.keep(junk));
         assertTrue(ArticleReader.keep("정부는 2027년 1월 2일 새 제도를 시행한다.")); // 날짜가 든 본문은 읽는다
     }
 

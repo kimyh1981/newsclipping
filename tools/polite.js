@@ -13,7 +13,7 @@ function verb(w) {
   const head = w.slice(0, -2), c = w[w.length - 2], k = coda(c);
   if (c === '는' && head) return `${head}습니다`; // 먹는다 → 먹습니다
   if (c === '니' && /아$/.test(head)) return `${head}닙니다`;
-  if (c === '째') return `${head}째입니다`; // 2년째다
+  if (c === '째' || c === '해') return `${head}${c}입니다`; // 2년째다, 30년이 되는 해다
   if (k === 'ㄴ' || k === ' ' || k === 'ㄹ') return `${head}${setCoda(c, 'ㅂ')}니다`; // 한다 합니다, 크다 큽니다, 길다 깁니다, 것이다 것입니다
   return `${head}${c}습니다`; // 했다 했습니다, 많다 많습니다
 }

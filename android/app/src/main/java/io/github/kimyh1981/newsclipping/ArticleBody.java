@@ -195,7 +195,7 @@ final class ArticleBody {
 
     // ---- 줄 거르기 ----
     /** 이런 말이 있으면 본문이 아니다 */
-    private static final Pattern HARD = Pattern.compile("(?i)무단\\s*전재|재배포\\s*(?:금지|를? 금)|저작권자|copyright|ⓒ|©|all rights reserved|▶|☞|기사\\s*제보|제보하기|제보는|광고\\s*문의|글자\\s*크기|URL\\s*복사|링크\\s*복사"
+    private static final Pattern HARD = Pattern.compile("(?i)무단\\s*전재|재배포\\s*(?:금지|를? 금)|저작권자|copyright|ⓒ|©|all rights reserved|▶|☞|기사\\s*제보|제보하기|제보는|제보가\\s*뉴스|광고\\s*문의|글자\\s*크기|URL\\s*복사|링크\\s*복사"
             + "|기사를?\\s*공유|공유하기|대답해\\s*드릴게요|읽어\\s*드립니다|투자\\s*(?:판단|권유).{0,60}(?:책임|아닙니다|않습니다)|투자\\s*권유|손실\\s*책임|AI\\s*요약|요약\\s*정보|사진\\s*=|사진\\s*제공|그래픽\\s*="
             + "|data-src|class=|src=|<\\s*/?[a-zA-Z]+[ >/]|getty\\s*images|e-?mail\\s*:|điện\\s*thoại|ghi\\s*rõ\\s*nguồn|dilarang\\s*keras|google\\s*news|구글\\s*뉴스");
     /** 이런 말은 본문 문장에도 나온다 ('카카오톡이 새 기능을 내놨다'): 온전한 문장이면 읽는다 */
