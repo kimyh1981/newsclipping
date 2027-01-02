@@ -1,0 +1,39 @@
+# 가상 폰에서 앱을 실제로 열어 본다
+name: Phone check
+on:
+  push:
+    branches: ['claude/fix-crash']
+permissions:
+  contents: read
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Start phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+          yes | sdkmanager --install "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo no | avdmanager create avd -n p -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null
+          nohup emulator -avd p -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 > /tmp/emu.log 2>&1 &
+          adb wait-for-device; for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
+          adb shell getprop ro.product.cpu.abilist
+      - name: Open the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          P=io.github.kimyh1981.newsclipping
+          PREV=$(gh release list -R ${{ github.repository }} --limit 30 --json tagName -q '[.[].tagName|select(startswith("v1.112"))][0]')
+          gh release download "$PREV" -R ${{ github.repository }} -p newsclipping.apk -O /tmp/old.apk
+          gh release download v1.113-r236 -R ${{ github.repository }} -p newsclipping.apk -O /tmp/new.apk
+          mkdir -p /tmp/shots
+          try() { adb logcat -c; adb logcat -b crash -c; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 25; echo "=== $1 pid: $(adb shell pidof $P)"; adb shell dumpsys package $P | grep versionName; adb logcat -b crash -d | head -60; adb logcat -d | grep -E "AndroidRuntime|FATAL|Force finishing" | head -40; adb exec-out screencap -p > /tmp/shots/$1.png; adb shell am force-stop $P; }
+          adb install -g /tmp/old.apk; try old
+          adb install -r -g /tmp/new.apk; try update
+          adb uninstall $P; adb install -g /tmp/new.apk; try new
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: shots, path: /tmp/shots }
