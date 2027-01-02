@@ -566,8 +566,8 @@ if (require.main === module) {
     // 세계 비료시장 주간 브리핑: 주인 예약 작업이 잠가 올린 이번 주 원고를 잠긴 채 싣는다 (정식판 앱만 사내 코드로 푼다)
     const rep = await report.fetchReport(get, Date.now(), b.log);
     if (rep) b.reportEnc = rep;
-    // 매일 농업 브리핑: 아침판에만 (오후판은 그 뒤 새로 모은 기사라 제목으로 읽는다)
-    const farm = b.edition === 'evening' ? null : await daily.fetchDaily(get, Date.now(), process.env.LESSON_CODE || '', b.log);
+    // 매일 농업 브리핑: 아침판에만 (오후판은 그 뒤 새로 모은 기사라 제목으로 읽는다). 폰에서 시험할 때만 오후판에도 (pages.yml daily_evening)
+    const farm = b.edition === 'evening' && !process.env.DAILY_EVENING ? null : await daily.fetchDaily(get, Date.now(), process.env.LESSON_CODE || '', b.log);
     if (farm) b.dailyEnc = farm;
     // 원고 줄을 신경망 음성으로 미리 녹음 (기본: 무료 MS 엣지 음성, GOOGLE_TTS_KEY가 있으면 구글, TTS_ENGINE=off면 안 함). 녹음이 없으면 앱이 폰 음성으로 읽는다
     const key = process.env.GOOGLE_TTS_KEY || '';

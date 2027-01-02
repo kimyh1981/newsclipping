@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      daily_evening:
+        description: 시험용. 오늘 농업 브리핑을 오후판에도 싣는다
+        type: boolean
+        default: false
   schedule:
     # 한국 시간 새벽 4시 30분부터 6시까지 여러 번 오늘의 원고를 만든다 (앱은 6~8시에 읽는다).
     # GitHub 일정은 늦어지거나 빠지는 일이 있어 한 번만 걸어 두면 어제 원고가 남는다
@@ -80,6 +85,7 @@ jobs:
           TTS_CACHE: tts-cache
           # 제품 공부 원고를 녹음하려고 푸는 사내 코드 (원고 자체는 잠긴 채로 올라간다). 퇴사자가 나오면 바꾼다
           LESSON_CODE: ${{ secrets.LESSON_CODE }}
+          DAILY_EVENING: ${{ inputs.daily_evening && '1' || '' }}
         run: node tools/collect.js _site
       # 언론사 로고를 선명한 것으로 모아 logos/에 올린다 (홈 화면에서 커진 로고가 깨지지 않게, 2026-10-17). 실패해도 배포는 계속
       - uses: actions/cache@v5
