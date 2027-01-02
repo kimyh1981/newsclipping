@@ -344,6 +344,7 @@ public class MainActivity extends Activity {
         checkUpdate();
         loadLogos();
         front = true;
+        stopService(new Intent(this, UpdateWait.class)); // 돌아왔으니 그만 지켜본다
         if (resumeSecurity) { // 보안 설정을 보고 돌아왔다
             continueUpdate();
         } else if (resumeInstall && Updater.canInstall(this)) {
@@ -384,7 +385,7 @@ public class MainActivity extends Activity {
                             + "2. 갤럭시는 '자동 차단'을 끕니다 (설정 › 보안 및 개인정보 보호 › 자동 차단).\n"
                             + "3. 'Play 프로텍트' 경고가 뜨면 '세부정보 더보기' › '무시하고 설치'를 누릅니다.\n"
                             + "4. 앱으로 돌아오면 설치가 저절로 이어집니다. 받아 둔 파일로 설치해 다시 받지 않습니다.")
-                    .setPositiveButton("보안 설정 열기", (d, w) -> { resumeSecurity = true; openSettings(Settings.ACTION_SECURITY_SETTINGS); })
+                    .setPositiveButton("보안 설정 열기", (d, w) -> openSecurity())
                     .setNegativeButton("닫기", null)
                     .show();
         } else if (help == Updater.HELP_REINSTALL) {
@@ -403,6 +404,13 @@ public class MainActivity extends Activity {
                     .setNegativeButton("닫기", null)
                     .show();
         }
+    }
+
+    /** 업데이트하러 보안 설정으로: 돌아오면 이어서 설치한다. '자동 차단'이 켜진 것을 알면 꺼질 때 저절로 돌아온다 */
+    private void openSecurity() {
+        resumeSecurity = true;
+        if (Updater.autoBlocker(this) == Updater.GUARD_ON) startService(new Intent(this, UpdateWait.class));
+        openSettings(Settings.ACTION_SECURITY_SETTINGS);
     }
 
     private void openSettings(String action) {
@@ -488,12 +496,15 @@ public class MainActivity extends Activity {
 
     private void installUpdate() {
         if (update == null || updating) return;
-        // 받기 전에 늘 보안 설정부터 (주인 2026-12-30): '자동 차단'이 켜졌는지 앱은 알 수 없어, 받고 막히고 또 받는 일이 버전마다 되풀이됐다
+        // '자동 차단'이 꺼진 것이 확인되면 바로 받는다 (주인 2027-01-02)
+        int guard = prefs.guardWrongAt() == BuildConfig.VERSION_CODE ? Updater.GUARD_UNKNOWN : Updater.autoBlocker(this);
+        if (!securityOk) EventLog.note(this, "업데이트 누름 · 자동 차단 " + Updater.guardName(guard));
+        if (guard == Updater.GUARD_OFF) securityOk = true;
+        // 켜져 있거나 모르면 받기 전에 보안 설정부터 (주인 2026-12-30): 받고 막히고 또 받는 일이 버전마다 되풀이됐다
         // 안내 창 없이 바로 보안 설정으로 가고, 바꿨든 안 바꿨든 돌아오면 이어서 받아 설치한다
         if (!securityOk) {
-            resumeSecurity = true;
-            android.widget.Toast.makeText(this, "'자동 차단'이 켜져 있으면 끄고 돌아오세요. 이어서 설치합니다.", android.widget.Toast.LENGTH_LONG).show();
-            openSettings(Settings.ACTION_SECURITY_SETTINGS);
+            android.widget.Toast.makeText(this, guard == Updater.GUARD_ON ? "'자동 차단'을 꺼 주세요. 끄면 이어서 설치합니다." : "'자동 차단'이 켜져 있으면 끄고 돌아오세요. 이어서 설치합니다.", android.widget.Toast.LENGTH_LONG).show();
+            openSecurity();
             return;
         }
         if (!Updater.canInstall(this)) {

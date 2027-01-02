@@ -15,6 +15,16 @@ public class UpdaterTest {
         assertEquals("1.37", Updater.nameOf("v1.37-r70"));
     }
 
+    // '자동 차단'이 꺼진 것이 분명할 때만 보안 설정을 건너뛴다
+    @Test public void autoBlockerIsOffOnlyWhenThePhoneSaysSo() {
+        assertEquals(Updater.GUARD_OFF, Updater.guardOf("0", null));
+        assertEquals(Updater.GUARD_OFF, Updater.guardOf(null, "0"));
+        assertEquals(Updater.GUARD_ON, Updater.guardOf("1", null));
+        assertEquals(Updater.GUARD_ON, Updater.guardOf("0", "1"));
+        assertEquals(Updater.GUARD_UNKNOWN, Updater.guardOf(null, null)); // 삼성이 아니거나 못 읽는 폰
+        assertEquals(Updater.GUARD_UNKNOWN, Updater.guardOf("2", "0"));
+    }
+
     @Test public void findsApkInRelease() throws Exception {
         Updater.Release r = Updater.parse("{\"tag_name\":\"v1.37-r70\",\"assets\":[{\"name\":\"newsclipping.apk\",\"browser_download_url\":\"https://github.com/x/newsclipping.apk\"}]}", "newsclipping.apk");
         assertEquals(70, r.code);

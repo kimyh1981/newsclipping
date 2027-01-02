@@ -105,6 +105,37 @@ if alive("업데이트한 뒤 열기"):
     time.sleep(15)
     shot("8_듣는_중")
     alive("듣는 중")
+
+# 업데이트하러 보안 설정에 갔을 때: '자동 차단' 값이 꺼지면 앱으로 저절로 돌아오는가 (갤럭시 값을 흉내 낸다)
+KEY = "rampart_main_switch_enabled"
+
+
+def top():
+    m = re.search(r"(?:topResumedActivity|mResumedActivity|ResumedActivity)[^\n]*? ([\w.]+)/", adb("shell", "dumpsys", "activity", "activities"))
+    return m[1] if m else ""
+
+
+adb("root")
+time.sleep(3)
+adb("wait-for-device")
+adb("shell", "appops", "set", P, "SYSTEM_ALERT_WINDOW", "allow")
+adb("shell", "settings", "put", "secure", KEY, "1")
+start()
+clear()
+print(adb("shell", "am", "startservice", "-n", f"{P}/.UpdateWait").strip())
+adb("shell", "am", "start", "-a", "android.settings.SECURITY_SETTINGS")
+time.sleep(20)  # 화면 뒤로 간 앱이 얼 만한 시간
+away = top()
+adb("shell", "settings", "put", "secure", KEY, "0")
+time.sleep(5)
+back = top()
+shot("8b_저절로_돌아옴")
+print(f"{'OK  ' if away != P and back == P else 'FAIL'} 자동 차단을 끄면 돌아오기: 켜짐일 때 {away} → 끈 뒤 {back}", flush=True)
+if away == P or back != P:
+    bad.append("자동 차단을 끄면 돌아오기")
+alive("돌아온 뒤")
+adb("shell", "settings", "delete", "secure", KEY)
+
 adb("uninstall", P)
 install(new)
 start()
